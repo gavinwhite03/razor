@@ -1,0 +1,27 @@
+/* Page-level styles only. Razor component colours come from src/razor/theme.ts. */
+:root {
+  --bg: #faf8f4;
+  --ink: #1b1b1b;
+  --muted: #6b6b6b;
+  --hairline: #e4e0d8;
+  --serif: "Newsreader", "Source Serif 4", Georgia, serif;
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  line-height: 1.5;
+}
+
+main { max-width: 960px; margin: 0 auto; padding: 48px 20px; }
+
+h1 { font-family: var(--serif); font-size: 3rem; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+
+.subtitle { font-family: var(--serif); font-style: italic; color: var(--muted); font-size: 1.25rem; margin: 4px 0 32px; }
+
+.note { color: var(--muted); font-size: 0.875rem; border-top: 1px solid var(--hairline); padding-top: 12px; margin-top: 32px; }

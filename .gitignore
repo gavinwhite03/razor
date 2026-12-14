@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Data (never commit raw Lichess dumps or big intermediates)
+pipeline/data/
+*.pgn.zst
+*.parquet
+
+# Models: only commit final small artifacts, explicitly
+pipeline/models/*
+!pipeline/models/.gitkeep
+
+# API cache
+api/cache/
+
+# Node
+node_modules/
+web/dist/
+*.tsbuildinfo
+
+# Engine binaries
+stockfish*
+!**/stockfish*.py
+
+# Misc
+.DS_Store
+.env

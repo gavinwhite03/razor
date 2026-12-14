@@ -1,0 +1,26 @@
+{
+  "name": "razor-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "lint": "tsc --noEmit",
+    "gen:types": "json2ts -i ../schema/game_analysis.schema.json -o src/razor/types/gameAnalysis.ts --bannerComment \"/* Generated from schema/game_analysis.schema.json by npm run gen:types. Do not edit. */\"",
+    "check:types": "npm run gen:types && git diff --exit-code -- src/razor/types/gameAnalysis.ts"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "json-schema-to-typescript": "^15.0.3",
+    "typescript": "~5.6.3",
+    "vite": "^6.0.3"
+  }
+}

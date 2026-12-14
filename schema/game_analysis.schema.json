@@ -1,0 +1,496 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://razor/schema/game_analysis.schema.json",
+  "title": "GameAnalysis",
+  "description": "Per-ply Razor analysis of one finished chess game. Single source of truth shared by the pipeline, the API and the web app.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "meta",
+    "plies",
+    "turning_points"
+  ],
+  "properties": {
+    "meta": {
+      "$ref": "#/definitions/Meta"
+    },
+    "plies": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Ply"
+      }
+    },
+    "turning_points": {
+      "description": "Plies with the largest win% swings.",
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      }
+    }
+  },
+  "definitions": {
+    "Player": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "rating"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "rating": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "Engine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version",
+        "depth_best",
+        "depth_sweep"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "depth_best": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "depth_sweep": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "time_best_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "time_sweep_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "Meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "white",
+        "black",
+        "event",
+        "result",
+        "has_clocks",
+        "model_variant",
+        "engine",
+        "razor_version",
+        "final_fen"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "white": {
+          "$ref": "#/definitions/Player"
+        },
+        "black": {
+          "$ref": "#/definitions/Player"
+        },
+        "event": {
+          "type": "string"
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "result": {
+          "type": "string",
+          "enum": [
+            "1-0",
+            "0-1",
+            "1/2-1/2",
+            "*"
+          ]
+        },
+        "source_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "has_clocks": {
+          "type": "boolean"
+        },
+        "model_variant": {
+          "type": "string",
+          "enum": [
+            "with_clock",
+            "no_clock"
+          ]
+        },
+        "model_is_placeholder": {
+          "description": "True while blunder_risk comes from the sharpness-only placeholder (before M3).",
+          "type": "boolean"
+        },
+        "ratings_clamped": {
+          "description": "True when player ratings were clamped into the model's training range (e.g. the hero game).",
+          "type": "boolean"
+        },
+        "engine": {
+          "$ref": "#/definitions/Engine"
+        },
+        "razor_version": {
+          "type": "string"
+        },
+        "final_fen": {
+          "description": "Position after the last move (the scrubber's end state).",
+          "type": "string"
+        }
+      }
+    },
+    "Move": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "uci",
+        "san"
+      ],
+      "properties": {
+        "uci": {
+          "type": "string",
+          "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+        },
+        "san": {
+          "type": "string"
+        }
+      }
+    },
+    "Square": {
+      "type": "string",
+      "pattern": "^[a-h][1-8]$"
+    },
+    "DangerSquare": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sq",
+        "v"
+      ],
+      "properties": {
+        "sq": {
+          "$ref": "#/definitions/Square"
+        },
+        "v": {
+          "description": "Normalised danger 0-1.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "Edge": {
+      "type": "array",
+      "description": "[from, to] squares. Optional third element is the source piece weight.",
+      "minItems": 2,
+      "maxItems": 3,
+      "items": [
+        {
+          "$ref": "#/definitions/Square"
+        },
+        {
+          "$ref": "#/definitions/Square"
+        },
+        {
+          "type": "number"
+        }
+      ]
+    },
+    "Findability": {
+      "type": "object",
+      "description": "Maia-2 probability that a human of this rating plays the best move.",
+      "additionalProperties": false,
+      "required": [
+        "1200",
+        "1600",
+        "2000"
+      ],
+      "properties": {
+        "1200": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "1600": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "2000": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "Threat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "uci",
+        "gain"
+      ],
+      "properties": {
+        "uci": {
+          "type": "string",
+          "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+        },
+        "san": {
+          "type": "string"
+        },
+        "gain": {
+          "description": "Opponent win% gained if the threat were allowed.",
+          "type": "number"
+        }
+      }
+    },
+    "Clock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "w",
+        "b",
+        "base",
+        "inc"
+      ],
+      "properties": {
+        "w": {
+          "type": "number",
+          "minimum": 0
+        },
+        "b": {
+          "type": "number",
+          "minimum": 0
+        },
+        "base": {
+          "type": "number",
+          "minimum": 0
+        },
+        "inc": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "Ply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ply",
+        "fen",
+        "san",
+        "uci",
+        "side",
+        "win_white",
+        "best_move",
+        "legal_moves",
+        "holds_count",
+        "winning_count",
+        "label",
+        "sharpness",
+        "blunder_risk",
+        "tension",
+        "played_drop",
+        "classification",
+        "findability",
+        "danger",
+        "hanging",
+        "threat",
+        "pressure",
+        "clock"
+      ],
+      "properties": {
+        "ply": {
+          "description": "0-based count of half-moves already played.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "fen": {
+          "description": "Position BEFORE the move.",
+          "type": "string"
+        },
+        "san": {
+          "type": "string"
+        },
+        "uci": {
+          "type": "string",
+          "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
+        },
+        "side": {
+          "type": "string",
+          "enum": [
+            "w",
+            "b"
+          ]
+        },
+        "win_white": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "best_move": {
+          "$ref": "#/definitions/Move"
+        },
+        "legal_moves": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "holds_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "winning_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sharpness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "blunder_risk": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "tension": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "played_drop": {
+          "description": "Mover win% lost by the move played (>= 0).",
+          "type": "number",
+          "minimum": 0
+        },
+        "classification": {
+          "type": "string",
+          "enum": [
+            "best",
+            "good",
+            "inaccuracy",
+            "mistake",
+            "blunder"
+          ]
+        },
+        "findability": {
+          "oneOf": [
+            {
+              "$ref": "#/definitions/Findability"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "danger": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "w",
+            "b"
+          ],
+          "properties": {
+            "w": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/DangerSquare"
+              }
+            },
+            "b": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/DangerSquare"
+              }
+            }
+          }
+        },
+        "hanging": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Square"
+          }
+        },
+        "threat": {
+          "oneOf": [
+            {
+              "$ref": "#/definitions/Threat"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pressure": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "attack",
+            "defend"
+          ],
+          "properties": {
+            "attack": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Edge"
+              }
+            },
+            "defend": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Edge"
+              }
+            }
+          }
+        },
+        "clock": {
+          "oneOf": [
+            {
+              "$ref": "#/definitions/Clock"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
