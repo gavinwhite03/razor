@@ -17,7 +17,22 @@ SCHEMA_PATH = Path(os.environ.get("RAZOR_SCHEMA", REPO_DIR / "schema" / "game_an
 WEB_DATA_DIR = REPO_DIR / "web" / "public" / "data"
 HERO_PGN_PATH = Path(__file__).resolve().parent / "data_files" / "kasparov_topalov_1999.pgn"
 
-STOCKFISH_PATH = os.environ.get("RAZOR_STOCKFISH", "stockfish")
+
+
+def _find_stockfish() -> str:
+    """RAZOR_STOCKFISH env var, else a binary unzipped into pipeline/bin/, else `stockfish` on PATH."""
+    if os.environ.get("RAZOR_STOCKFISH"):
+        return os.environ["RAZOR_STOCKFISH"]
+    local = sorted((PIPELINE_DIR / "bin").glob("**/stockfish*.exe")) + sorted(
+        p for p in (PIPELINE_DIR / "bin").glob("**/stockfish*") if p.is_file() and not p.suffix
+    )
+    return str(local[0]) if local else "stockfish"
+
+
+STOCKFISH_PATH = _find_stockfish()
+ENGINE_THREADS = int(os.environ.get("RAZOR_ENGINE_THREADS", max(1, (os.cpu_count() or 2) - 1)))
+ENGINE_HASH_MB = int(os.environ.get("RAZOR_ENGINE_HASH_MB", 256))
+CACHE_DIR = DATA_DIR / "cache"  # per-position engine results, so reruns are cheap
 
 # --- 5.1 Win probability -----------------------------------------------------
 WINPROB_K = 0.00368208          # Lichess published coefficient
@@ -29,6 +44,14 @@ HERO_DEPTH_SWEEP = 14
 API_DEPTH_SWEEP = 12
 API_TIME_SWEEP_S = 0.5
 API_TIME_BEST_S = 1.0
+# Two-stage sweep (deviation from the brief, for speed): score every move at a shallow depth,
+# then re-search at full sweep depth only moves within PRESCREEN_MARGIN win% of the best.
+# A full depth-14 MultiPV over ~40 moves took ~4.5 min per position on the dev laptop.
+HERO_DEPTH_PRESCREEN = 8
+API_DEPTH_PRESCREEN = 6
+PRESCREEN_MARGIN = 30.0         # win%; must stay well above HOLD_MARGIN
+HERO_DEPTH_THREAT = 14          # null-move threat search (brief leaves depth open)
+API_TIME_THREAT_S = 0.3
 
 # --- 5.3 Holds / labels ------------------------------------------------------
 HOLD_MARGIN = 10.0              # win% points below best that still "holds"
@@ -45,6 +68,7 @@ GOOD_DROP = 2.0                 # drop below this counts as "best"
 FINDABILITY_RATINGS = (1200, 1600, 2000)
 MAIA_ELO_MIN = 1100             # Maia-2 supported range (clamp into it)
 MAIA_ELO_MAX = 2000
+MAIA_MODEL_TYPE = "rapid"      # Maia-2 offers "blitz" and "rapid"; rapid is closer to slow play
 FINDABILITY_GAP = 10.0          # show if best beats 2nd-best by this many win%
 
 # --- 5.8 Danger / pieces -----------------------------------------------------

@@ -31,3 +31,6 @@ stockfish*
 # Misc
 .DS_Store
 .env
+
+# Local engine binaries (downloaded, never committed)
+pipeline/bin/
