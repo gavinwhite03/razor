@@ -12,10 +12,14 @@
     "check:types": "npm run gen:types && git diff --exit-code -- src/razor/types/gameAnalysis.ts"
   },
   "dependencies": {
+    "d3-scale": "^4.0.3",
+    "d3-shape": "^3.2.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@types/d3-scale": "^4.0.9",
+    "@types/d3-shape": "^3.2.0",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",

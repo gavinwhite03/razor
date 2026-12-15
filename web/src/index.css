@@ -1,11 +1,16 @@
-/* Page-level styles only. Razor component colours come from src/razor/theme.ts. */
+/* Page shell styles (outside razor/). Player styles live in src/razor/razor.css. */
 :root {
-  --bg: #faf8f4;
-  --ink: #1b1b1b;
-  --muted: #6b6b6b;
-  --hairline: #e4e0d8;
+  /* Dark scheme throughout: hero and player share one background (matches palettes.dark). */
+  --bg: #0b0b0d;
+  --ink: #f2f0ea;
+  --muted: #a19e96;
+  --hairline: #2a2a2f;
+  --night: #0b0b0d;
+  --calm: #6ea2d6;
+  color-scheme: dark;
   --serif: "Newsreader", "Source Serif 4", Georgia, serif;
   --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --gutter: clamp(20px, 5vw, 64px);
 }
 
 * { box-sizing: border-box; }
@@ -16,12 +21,72 @@ body {
   color: var(--ink);
   font-family: var(--sans);
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
-main { max-width: 960px; margin: 0 auto; padding: 48px 20px; }
+/* Small uppercase label with a square bullet, used across the page. */
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 10px;
+  font: 500 0.75rem/1 var(--sans); letter-spacing: 0.14em; text-transform: uppercase;
+}
+.eyebrow::before { content: ""; width: 8px; height: 8px; background: currentColor; }
 
-h1 { font-family: var(--serif); font-size: 3rem; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+/* ---- Hero: dark band with a soft blue glow --------------------------------------------- */
+.hero {
+  position: relative; overflow: hidden; color: var(--ink); background: transparent;
+  isolation: isolate;
+}
+.hero::before {
+  /* Glow: two radial gradients in the calm accent, blurred to a soft wash. */
+  content: ""; position: absolute; inset: -20% -10% -40% 30%; z-index: -1;
+  background:
+    radial-gradient(45% 55% at 60% 45%, rgba(46, 94, 140, 0.9), transparent 70%),
+    radial-gradient(35% 40% at 85% 80%, rgba(40, 70, 220, 0.55), transparent 70%);
+  filter: blur(40px);
+  /* Fade the glow out before the hero ends, so there is no seam into the player section. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 82%);
+  mask-image: linear-gradient(to bottom, #000 45%, transparent 82%);
+}
+.hero-bar { display: flex; justify-content: space-between; align-items: center; padding: 22px var(--gutter); }
+.hero-mark { font: 500 0.9375rem var(--sans); display: inline-flex; align-items: center; gap: 8px; }
+.hero-mark::after { content: ""; width: 12px; height: 12px; border: 2px solid currentColor; }
+.hero-title {
+  font: 300 clamp(3.5rem, 10vw, 7.5rem)/0.92 var(--serif); letter-spacing: -0.02em;
+  margin: clamp(56px, 12vw, 140px) 0 0; padding: 0 var(--gutter);
+}
+.hero-title em { font-style: italic; }
+.hero-rule { border: 0; border-top: 1px solid rgba(255, 255, 255, 0.22); margin: clamp(32px, 6vw, 64px) 0 0; }
+.hero-meta {
+  display: grid; grid-template-columns: minmax(160px, 1fr) 2fr; gap: 24px;
+  padding: 24px var(--gutter) clamp(32px, 5vw, 56px);
+}
+.hero-meta small { display: block; font-size: 0.8125rem; color: var(--muted); line-height: 1.4; }
+.hero-lede { font: 300 clamp(1.25rem, 2.4vw, 1.75rem)/1.25 var(--sans); max-width: 30ch; margin: 0 0 20px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 8px; padding: 12px 26px; border-radius: 999px;
+  background: var(--ink); color: var(--bg); font: 500 0.875rem var(--sans); text-decoration: none;
+}
+.pill:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 
-.subtitle { font-family: var(--serif); font-style: italic; color: var(--muted); font-size: 1.25rem; margin: 4px 0 32px; }
+/* ---- Player section ------------------------------------------------------------------- */
+.stage { padding: clamp(28px, 5vw, 56px) var(--gutter) 0; }
+.stage-head { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+.stage-title { font: 300 clamp(1.75rem, 3.2vw, 2.5rem)/1.1 var(--serif); margin: 10px 0 0; }
+.stage-title em { font-style: italic; }
 
-.note { color: var(--muted); font-size: 0.875rem; border-top: 1px solid var(--hairline); padding-top: 12px; margin-top: 32px; }
+.keys {
+  margin: 40px var(--gutter) 0; padding-left: 0; padding-right: 0; padding-top: 18px; padding-bottom: 48px;
+  border-top: 1px solid var(--hairline); color: var(--muted); font-size: 0.8125rem;
+  display: flex; flex-wrap: wrap; gap: 6px 22px;
+}
+.keys kbd {
+  font: 500 0.75rem var(--sans); border: 1px solid var(--hairline); border-radius: 4px;
+  padding: 1px 6px; margin-right: 4px; color: var(--ink); background: #151518;
+}
+
+.keys .credit { flex-basis: 100%; }
+.keys a { color: var(--ink); }
+
+@media (max-width: 640px) {
+  .hero-meta { grid-template-columns: 1fr; }
+}

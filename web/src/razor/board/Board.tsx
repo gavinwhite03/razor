@@ -1,12 +1,13 @@
-import type { ReactNode } from "react";
-import { theme } from "../theme";
+import type { CSSProperties, ReactNode } from "react";
+import { useColors } from "../colors";
 import { parsePlacement, squareName } from "./fen";
+import { BOARD, SQUARE, squareXY, uciSquares, type Orientation } from "./geometry";
 import { Piece, pieceName } from "./pieces";
 
 /**
  * SVG chessboard. Overlays are passed in as layers and drawn in the fixed order from
  * HANDOFF 9.2: squares -> danger -> pressure -> last move -> pieces -> threat -> spotlight -> labels.
- * The board uses an 8x8 unit viewBox scaled by `squareSize`, so it resizes cleanly on mobile.
+ * The SVG uses an 8x8-square viewBox, so it scales to any width (mobile included).
  */
 export interface BoardLayers {
   danger?: ReactNode;
@@ -19,28 +20,28 @@ export interface BoardLayers {
 
 interface BoardProps {
   fen: string;
-  orientation?: "w" | "b";
+  orientation?: Orientation;
   layers?: BoardLayers;
+  /** The move that led to this position; its piece slides in from the origin square. */
+  lastMoveUci?: string | null;
+  animate?: boolean;
+  /** Changes whenever the position changes, so the slide animation restarts. */
+  positionKey?: string | number;
 }
 
-export const SQUARE = 64; // internal units per square; the viewBox is 8 * SQUARE
-
-export function Board({ fen, orientation = "w", layers = {} }: BoardProps) {
+export function Board({ fen, orientation = "w", layers = {}, lastMoveUci, animate = true, positionKey }: BoardProps) {
+  const c = useColors();
   const pieces = parsePlacement(fen);
   const bySquare = new Map(pieces.map((p) => [p.square, p]));
-
-  // Convert board file/rank to SVG x/y given the orientation.
-  const toXY = (file: number, rank: number) =>
-    orientation === "w"
-      ? { x: file * SQUARE, y: (7 - rank) * SQUARE }
-      : { x: (7 - file) * SQUARE, y: rank * SQUARE };
+  const [moveFrom, moveTo] = lastMoveUci ? uciSquares(lastMoveUci) : [null, null];
 
   const squares = [];
   for (let rank = 0; rank < 8; rank++) {
     for (let file = 0; file < 8; file++) {
-      const { x, y } = toXY(file, rank);
       const name = squareName(file, rank);
+      const { x, y } = squareXY(name, orientation);
       const occupant = bySquare.get(name);
+      const isLight = (file + rank) % 2 === 1;
       squares.push(
         <rect
           key={name}
@@ -48,7 +49,7 @@ export function Board({ fen, orientation = "w", layers = {} }: BoardProps) {
           y={y}
           width={SQUARE}
           height={SQUARE}
-          fill={(file + rank) % 2 === 1 ? theme.color.squareLight : theme.color.squareDark}
+          fill={isLight ? c.squareLight : c.squareDark}
           role="img"
           aria-label={occupant ? `${name}, ${pieceName(occupant.piece)}` : `${name}, empty`}
         />,
@@ -56,22 +57,43 @@ export function Board({ fen, orientation = "w", layers = {} }: BoardProps) {
     }
   }
 
+  // File letters along the bottom edge, rank numbers along the left edge.
+  const coords = [];
+  for (let i = 0; i < 8; i++) {
+    const file = orientation === "w" ? i : 7 - i;
+    const rank = orientation === "w" ? 7 - i : i;
+    coords.push(
+      <text key={`f${i}`} x={i * SQUARE + SQUARE - 4} y={BOARD - 4} className="razor-coord" textAnchor="end">
+        {String.fromCharCode(97 + file)}
+      </text>,
+      <text key={`r${i}`} x={3} y={i * SQUARE + 12} className="razor-coord">
+        {rank + 1}
+      </text>,
+    );
+  }
+
   return (
-    <svg
-      viewBox={`0 0 ${8 * SQUARE} ${8 * SQUARE}`}
-      width="100%"
-      style={{ maxWidth: theme.board.size, display: "block" }}
-      role="group"
-      aria-label="Chessboard"
-    >
+    <svg viewBox={`0 0 ${BOARD} ${BOARD}`} className="razor-board" role="group" aria-label="Chessboard">
       <g className="layer-squares">{squares}</g>
+      <g className="layer-coords" aria-hidden="true">{coords}</g>
       <g className="layer-danger">{layers.danger}</g>
       <g className="layer-pressure">{layers.pressure}</g>
       <g className="layer-last-move">{layers.lastMove}</g>
       <g className="layer-pieces">
         {pieces.map((p) => {
-          const { x, y } = toXY(p.file, p.rank);
-          return <Piece key={p.square} piece={p.piece} x={x} y={y} size={SQUARE} />;
+          const { x, y } = squareXY(p.square, orientation);
+          // The piece that just moved slides from its origin square (CSS keyframes read
+          // --dx/--dy). Keyed by positionKey so React remounts it and the animation replays.
+          let style: CSSProperties | undefined;
+          let className: string | undefined;
+          let key: string = p.square;
+          if (animate && moveFrom && p.square === moveTo) {
+            const from = squareXY(moveFrom, orientation);
+            style = { "--dx": `${from.x - x}px`, "--dy": `${from.y - y}px` } as CSSProperties;
+            className = "razor-slide";
+            key = `${p.square}-${positionKey}`;
+          }
+          return <Piece key={key} piece={p.piece} x={x} y={y} size={SQUARE} className={className} style={style} />;
         })}
       </g>
       <g className="layer-threat">{layers.threat}</g>
@@ -80,3 +102,5 @@ export function Board({ fen, orientation = "w", layers = {} }: BoardProps) {
     </svg>
   );
 }
+
+export { SQUARE };

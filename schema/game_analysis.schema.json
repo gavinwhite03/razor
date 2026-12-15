@@ -104,7 +104,8 @@
         "model_variant",
         "engine",
         "razor_version",
-        "final_fen"
+        "final_fen",
+        "final_win_white"
       ],
       "properties": {
         "id": {
@@ -167,6 +168,12 @@
         "final_fen": {
           "description": "Position after the last move (the scrubber's end state).",
           "type": "string"
+        },
+        "final_win_white": {
+          "description": "White win% of the final position (the scrubber's end state).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
         }
       }
     },

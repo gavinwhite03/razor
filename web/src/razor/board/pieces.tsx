@@ -1,11 +1,27 @@
-import { theme } from "../theme";
+import type { CSSProperties } from "react";
 import type { PieceChar } from "./fen";
+import bishopB from "./pieces/bishop-b.svg";
+import bishopW from "./pieces/bishop-w.svg";
+import kingB from "./pieces/king-b.svg";
+import kingW from "./pieces/king-w.svg";
+import knightB from "./pieces/knight-b.svg";
+import knightW from "./pieces/knight-w.svg";
+import pawnB from "./pieces/pawn-b.svg";
+import pawnW from "./pieces/pawn-w.svg";
+import queenB from "./pieces/queen-b.svg";
+import queenW from "./pieces/queen-w.svg";
+import rookB from "./pieces/rook-b.svg";
+import rookW from "./pieces/rook-w.svg";
 
 /**
- * M0 placeholder pieces: Unicode chess glyphs drawn as SVG text (no licence needed).
- * M2 replaces these with an open-licence SVG set (e.g. cburnett, CC BY-SA, credited here).
+ * SVG piece set: Colin M. L. Burnett's Wikimedia pieces as adapted by Uray M. János,
+ * CC BY-SA (see pieces/CREDITS.md; credited on the page). Vite turns each import into a URL,
+ * drawn with an SVG <image> so the pieces stay crisp at any board size.
  */
-const GLYPH: Record<string, string> = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+const SRC: Record<PieceChar, string> = {
+  K: kingW, Q: queenW, R: rookW, B: bishopW, N: knightW, P: pawnW,
+  k: kingB, q: queenB, r: rookB, b: bishopB, n: knightB, p: pawnB,
+};
 
 const NAME: Record<string, string> = { k: "king", q: "queen", r: "rook", b: "bishop", n: "knight", p: "pawn" };
 
@@ -19,25 +35,22 @@ interface PieceProps {
   x: number; // top-left of the square
   y: number;
   size: number; // square size
+  className?: string;
+  style?: CSSProperties;
 }
 
-export function Piece({ piece, x, y, size }: PieceProps) {
-  const isWhite = piece === piece.toUpperCase();
+export function Piece({ piece, x, y, size, className, style }: PieceProps) {
   return (
-    <text
-      x={x + size / 2}
-      y={y + size / 2}
-      dy="0.35em"
-      textAnchor="middle"
-      fontSize={size * 0.82}
-      // Same filled glyph for both sides; a stroke gives White pieces their outline.
-      fill={isWhite ? theme.color.pieceWhite : theme.color.pieceBlack}
-      stroke={theme.color.ink}
-      strokeWidth={isWhite ? size * 0.025 : 0}
-      style={{ userSelect: "none" }}
+    <image
+      className={className}
+      style={style}
+      href={SRC[piece]}
+      x={x}
+      y={y}
+      width={size}
+      height={size}
       aria-hidden="true"
-    >
-      {GLYPH[piece.toLowerCase()]}
-    </text>
+      preserveAspectRatio="xMidYMid meet"
+    />
   );
 }

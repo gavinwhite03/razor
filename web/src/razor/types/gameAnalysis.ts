@@ -44,6 +44,10 @@ export interface Meta {
    * Position after the last move (the scrubber's end state).
    */
   final_fen: string;
+  /**
+   * White win% of the final position (the scrubber's end state).
+   */
+  final_win_white: number;
 }
 export interface Player {
   name: string;
