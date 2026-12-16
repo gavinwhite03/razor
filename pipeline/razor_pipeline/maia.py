@@ -33,9 +33,14 @@ class Maia:
         )
         return probs
 
-    def findability(self, fen: str, best_uci: str, side: str | None = None) -> dict[str, float]:
-        """Probability the engine's best move is played, per reference rating (schema shape)."""
+    def findability(self, fen: str, good: list[str]) -> dict[str, float]:
+        """Probability a human plays any of the ``good`` moves, per reference rating (schema shape).
+
+        ``good`` is metrics.good_moves: the moves that work here. With a single good move this is
+        the odds of finding that move; with several it is the odds of not going wrong.
+        """
         out = {}
         for r in config.FINDABILITY_RATINGS:
-            out[str(r)] = round(float(self.move_probs(fen, r, r).get(best_uci, 0.0)), 4)
+            probs = self.move_probs(fen, r, r)
+            out[str(r)] = round(min(1.0, float(sum(probs.get(u, 0.0) for u in good))), 4)
         return out

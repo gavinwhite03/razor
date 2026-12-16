@@ -127,7 +127,7 @@ export interface Move {
   san: string;
 }
 /**
- * Maia-2 probability that a human of this rating plays the best move.
+ * Maia-2 probability that a human of this rating plays a move that works: one within the hold margin of the best, or for a side that is winning (>= 70 win%), one that keeps it winning. With a single such move, the odds of finding it. Null only when there is one legal move.
  */
 export interface Findability {
   "1200": number;

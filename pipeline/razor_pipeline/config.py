@@ -74,7 +74,6 @@ FINDABILITY_RATINGS = (1200, 1600, 2000)
 MAIA_ELO_MIN = 1100             # Maia-2 supported range (clamp into it)
 MAIA_ELO_MAX = 2000
 MAIA_MODEL_TYPE = "rapid"      # Maia-2 offers "blitz" and "rapid"; rapid is closer to slow play
-FINDABILITY_GAP = 10.0          # show if best beats 2nd-best by this many win%
 
 # --- 5.8 Danger / pieces -----------------------------------------------------
 # Attacker weights for danger zones.

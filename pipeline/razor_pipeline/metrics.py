@@ -91,9 +91,19 @@ def is_spotlight(label: str | None) -> bool:
     return label in SPOTLIGHT_LABELS
 
 
-def show_findability(label: str | None, s: MoveSpread) -> bool:
-    """HANDOFF 5.7: findability only matters when the best move clearly stands out."""
-    return is_spotlight(label) or s.best_minus_second >= config.FINDABILITY_GAP
+def good_moves(sweep: dict[str, float]) -> list[str]:
+    """The moves that "work" here, for human odds (same test as is_only_move).
+
+    A side that is winning (best >= WIN_THRESHOLD) needs only to stay winning: every move that
+    keeps it >= WIN_THRESHOLD works. Otherwise every move within HOLD_MARGIN of the best works.
+    Where one move stands alone this is just the best move.
+    """
+    if not sweep:
+        return []
+    best = max(sweep.values())
+    if best >= config.WIN_THRESHOLD:
+        return [u for u, w in sweep.items() if w >= config.WIN_THRESHOLD]
+    return [u for u, w in sweep.items() if w >= best - config.HOLD_MARGIN]
 
 
 def classify(played_drop: float) -> str:

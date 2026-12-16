@@ -295,9 +295,11 @@ def analyze_game(
             else {"length": 0, "san": []}
         )
 
+        # Human odds for every position: the chance a player at each reference rating picks a
+        # move that works (metrics.good_moves). A position with one legal move has nothing to find.
         findability = None
-        if maia is not None and metrics.show_findability(label, spread):
-            findability = maia.findability(board.fen(), best_uci, side)
+        if maia is not None and spread.n > 1:
+            findability = maia.findability(board.fen(), metrics.good_moves(sweep))
 
         plies.append(
             {
