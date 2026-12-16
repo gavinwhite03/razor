@@ -15,6 +15,8 @@ pipeline/data/
 # Models: only commit final small artifacts, explicitly
 pipeline/models/*
 !pipeline/models/.gitkeep
+!pipeline/models/risk_*.txt
+!pipeline/models/*.json
 
 # API cache
 api/cache/

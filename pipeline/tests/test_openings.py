@@ -1,0 +1,54 @@
+"""Opening names (bundled Lichess list) and the book exit. No network: the explorer is mocked."""
+
+from __future__ import annotations
+
+import chess
+
+from razor_pipeline import config, openings
+
+
+def _moves(san: str) -> list[chess.Move]:
+    board = chess.Board()
+    out = []
+    for token in san.split():
+        out.append(board.push_san(token))
+    return out
+
+
+def test_names_narrow_as_theory_goes_deeper():
+    t = openings.track(_moves("e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6"))
+    assert t.by_position[0] is None
+    assert t.by_position[1].name == "King's Pawn Game"
+    assert t.by_position[2].name.startswith("Sicilian Defense")
+    assert t.by_position[-1].name == "Sicilian Defense: Najdorf Variation"
+    assert t.by_position[-1].eco == "B90"
+
+
+def test_transposition_finds_the_name():
+    # Queen's Gambit Declined reached via 1.d4 Nf6 2.c4 e6 3.Nc3 d5 (not the 1.d4 d5 move order).
+    t = openings.track(_moves("d4 Nf6 c4 e6 Nc3 d5"))
+    assert "Queen's Gambit Declined" in t.by_position[-1].name
+
+
+def test_named_lines_exit_and_name_freezes_after_it():
+    t = openings.track(_moves("e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 h3 h6 a3 a5"))
+    assert t.exit_ply is not None
+    assert t.by_position[-1] == t.by_position[t.exit_ply]  # no renaming once out of book
+
+
+def test_book_exit_uses_masters_counts(monkeypatch):
+    counts = iter([1000, 500, 40, 3, 1])
+    monkeypatch.setattr(openings, "_masters_count", lambda board: next(counts))
+    ex = openings.book_exit(_moves("e4 e5 Nf3 Nc6 Bb5"), named_exit=1)
+    assert (ex.ply, ex.source, ex.games) == (3, "masters", 3)
+    assert ex.games < config.BOOK_MIN_GAMES
+
+
+def test_book_exit_falls_back_when_offline(monkeypatch):
+    def boom(board):
+        raise OSError("no network")
+
+    monkeypatch.setattr(openings, "_masters_count", boom)
+    ex = openings.book_exit(_moves("e4 e5"), named_exit=1)
+    assert (ex.ply, ex.source) == (1, "named_lines")
+    assert openings.book_exit(_moves("e4 e5"), named_exit=1, use_explorer=False).source == "named_lines"

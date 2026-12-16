@@ -6,12 +6,11 @@ import { Piece, pieceName } from "./pieces";
 
 /**
  * SVG chessboard. Overlays are passed in as layers and drawn in the fixed order from
- * HANDOFF 9.2: squares -> danger -> pressure -> last move -> pieces -> threat -> spotlight -> labels.
+ * HANDOFF 9.2: squares -> danger -> last move -> pieces -> threat -> spotlight -> labels.
  * The SVG uses an 8x8-square viewBox, so it scales to any width (mobile included).
  */
 export interface BoardLayers {
   danger?: ReactNode;
-  pressure?: ReactNode;
   lastMove?: ReactNode;
   threat?: ReactNode;
   spotlight?: ReactNode;
@@ -77,7 +76,6 @@ export function Board({ fen, orientation = "w", layers = {}, lastMoveUci, animat
       <g className="layer-squares">{squares}</g>
       <g className="layer-coords" aria-hidden="true">{coords}</g>
       <g className="layer-danger">{layers.danger}</g>
-      <g className="layer-pressure">{layers.pressure}</g>
       <g className="layer-last-move">{layers.lastMove}</g>
       <g className="layer-pieces">
         {pieces.map((p) => {

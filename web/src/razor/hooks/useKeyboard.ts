@@ -8,7 +8,7 @@ import type { Playback } from "./usePlayback";
  *   ←/→  step one ply back/forward      Home/End  start/end
  *   PageUp/PageDown  jump 10 plies       Space  play/pause      T  next turning point
  *
- * Arrow keys always move through the timeline, even when a button or the tension track
+ * Arrow keys always move through the timeline, even when a button or the sharpness track
  * has focus, and are swallowed so the page doesn't scroll. Only text fields keep their keys.
  */
 export function useKeyboard(rootRef: RefObject<HTMLElement | null>, pb: Playback) {

@@ -105,7 +105,9 @@
         "engine",
         "razor_version",
         "final_fen",
-        "final_win_white"
+        "final_win_white",
+        "opening",
+        "book_exit"
       ],
       "properties": {
         "id": {
@@ -174,6 +176,51 @@
           "type": "number",
           "minimum": 0,
           "maximum": 100
+        },
+        "opening": {
+          "oneOf": [
+            {
+              "$ref": "#/definitions/Opening"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Last named opening of the game."
+        },
+        "book_exit": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ply",
+            "source",
+            "master_games"
+          ],
+          "description": "The move that leaves opening theory.",
+          "properties": {
+            "ply": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "Index of the move that leaves book; null = never left it."
+            },
+            "source": {
+              "enum": [
+                "masters",
+                "named_lines"
+              ],
+              "description": "masters = Lichess masters explorer (< BOOK_MIN_GAMES games); named_lines = offline fallback."
+            },
+            "master_games": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
         }
       }
     },
@@ -216,23 +263,6 @@
           "maximum": 1
         }
       }
-    },
-    "Edge": {
-      "type": "array",
-      "description": "[from, to] squares. Optional third element is the source piece weight.",
-      "minItems": 2,
-      "maxItems": 3,
-      "items": [
-        {
-          "$ref": "#/definitions/Square"
-        },
-        {
-          "$ref": "#/definitions/Square"
-        },
-        {
-          "type": "number"
-        }
-      ]
     },
     "Findability": {
       "type": "object",
@@ -331,11 +361,12 @@
         "played_drop",
         "classification",
         "findability",
+        "forced_line",
         "danger",
         "hanging",
         "threat",
-        "pressure",
-        "clock"
+        "clock",
+        "opening"
       ],
       "properties": {
         "ply": {
@@ -427,6 +458,16 @@
             }
           ]
         },
+        "forced_line": {
+          "description": "Sharpness look-ahead. From a position where exactly one move holds, the engine's line is followed and the mover's consecutive only-moves are counted (moves with a single legal option are played through without counting). length 0 means one move does not hold alone here. san is the line up to the last only-move, opponent replies included.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["length", "san"],
+          "properties": {
+            "length": { "type": "integer", "minimum": 0 },
+            "san": { "type": "array", "items": { "type": "string" } }
+          }
+        },
         "danger": {
           "type": "object",
           "additionalProperties": false,
@@ -465,28 +506,6 @@
             }
           ]
         },
-        "pressure": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "attack",
-            "defend"
-          ],
-          "properties": {
-            "attack": {
-              "type": "array",
-              "items": {
-                "$ref": "#/definitions/Edge"
-              }
-            },
-            "defend": {
-              "type": "array",
-              "items": {
-                "$ref": "#/definitions/Edge"
-              }
-            }
-          }
-        },
         "clock": {
           "oneOf": [
             {
@@ -496,6 +515,34 @@
               "type": "null"
             }
           ]
+        },
+        "opening": {
+          "oneOf": [
+            {
+              "$ref": "#/definitions/Opening"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Named opening reached so far at this position (Lichess opening list)."
+        }
+      }
+    },
+    "Opening": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eco",
+        "name"
+      ],
+      "properties": {
+        "eco": {
+          "type": "string",
+          "pattern": "^[A-E][0-9]{2}$"
+        },
+        "name": {
+          "type": "string"
         }
       }
     }

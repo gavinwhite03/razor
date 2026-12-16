@@ -1,21 +1,23 @@
-import { useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Board } from "./board/Board";
-import { TensionTrack } from "./charts/TensionTrack";
+import { SharpnessTrack } from "./charts/SharpnessTrack";
 import { Controls } from "./Controls";
 import { useKeyboard } from "./hooks/useKeyboard";
-import { useMediaQuery, useReducedMotion } from "./hooks/useMediaQuery";
+import { useReducedMotion } from "./hooks/useMediaQuery";
 import { usePlayback } from "./hooks/usePlayback";
+import { BookExit } from "./overlays/BookExit";
 import { DangerWash } from "./overlays/DangerWash";
 import { LabelPanel } from "./overlays/LabelPanel";
 import { LastMove } from "./overlays/LastMove";
 import { OverlayToggles } from "./overlays/OverlayToggles";
 import { PlayerCard } from "./overlays/PlayerCard";
-import { PressureNetwork } from "./overlays/PressureNetwork";
 import { Spotlight, SpotlightLabel } from "./overlays/Spotlight";
 import { ThreatArrow } from "./overlays/ThreatArrow";
 import { WinBar } from "./overlays/WinBar";
 import { ColorContext } from "./colors";
-import { OVERLAYS, palettes, SPOTLIGHT_LABELS, theme, type OverlayKey } from "./theme";
+import { directGame, isSpotlight } from "./director";
+import { sharpnessSeries } from "./charts/sharpness";
+import { BOARD_OVERLAYS, OVERLAYS, palettes, theme, type OverlayKey } from "./theme";
 import type { GameAnalysis } from "./types/gameAnalysis";
 import "./razor.css";
 
@@ -32,24 +34,44 @@ type Rating = (typeof theme.findability.ratings)[number];
 
 /**
  * The Razor player (HANDOFF 9.2): board with overlays, side panel with player cards, win bar
- * and labels, and a tension track that doubles as the scrubber. Self-contained: imports only
+ * and labels, and a sharpness track that doubles as the scrubber. Self-contained: imports only
  * React and files inside razor/.
  */
 export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaultOverlays, colorScheme = "dark" }: RazorPlayerProps) {
   const c = palettes[colorScheme];
   const { meta, plies } = analysis;
   const reducedMotion = useReducedMotion();
-  const isMobile = useMediaQuery(`(max-width: ${theme.mobileBreakpoint}px)`);
   const rootRef = useRef<HTMLElement>(null);
 
   const [overlays, setOverlays] = useState<Record<OverlayKey, boolean>>(() => ({
     ...(Object.fromEntries(OVERLAYS.map((o) => [o.key, o.defaultOn])) as Record<OverlayKey, boolean>),
     ...defaultOverlays,
   }));
-  const on = useMemo(() => ({ ...overlays, pressure: overlays.pressure && !isMobile }), [overlays, isMobile]);
+  const on = overlays;
   const [rating, setRating] = useState<Rating>(theme.findability.defaultRating);
 
-  const pb = usePlayback(analysis, { initial: initialPly, autoplay: autoplay && !reducedMotion, spotlightOn: on.spotlight });
+  // Broadcast mode: the director picks at most one board story per position (director.ts).
+  // Manual mode (Broadcast chip off): each board overlay shows whenever its data exists.
+  // Picks depend on the Human odds rating: the spotlight only runs on only-moves that are hard to find.
+  const picks = useMemo(() => directGame(analysis, rating), [analysis, rating]);
+  const sharpness = useMemo(() => sharpnessSeries(plies), [plies]);
+  const isSpot = useCallback(
+    (i: number) => {
+      if (on.broadcast) return picks[i]?.kind === "spotlight";
+      const p = plies[i];
+      return on.spotlight && !!p && isSpotlight(p, rating);
+    },
+    [on.broadcast, on.spotlight, picks, plies, rating],
+  );
+  const bookIndex = analysis.meta.book_exit.ply != null ? analysis.meta.book_exit.ply + 1 : -1;
+  const isBook = useCallback(
+    (i: number) => (on.broadcast ? picks[i]?.kind === "book" : on.book && i === bookIndex),
+    [on.broadcast, on.book, picks, bookIndex],
+  );
+  // Autoplay holds on moments worth reading: the spotlight and the out-of-book moment.
+  const holdAt = useCallback((i: number) => isSpot(i) || isBook(i), [isSpot, isBook]);
+
+  const pb = usePlayback(analysis, { initial: initialPly, autoplay: autoplay && !reducedMotion, holdAt });
   useKeyboard(rootRef, pb);
 
   const { index, last } = pb;
@@ -59,7 +81,29 @@ export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaul
   const winWhite = ply ? ply.win_white : meta.final_win_white;
   const toMove = ply?.side ?? (prev?.side === "w" ? "b" : "w");
   const clock = meta.has_clocks ? (ply ?? prev)?.clock ?? null : null;
-  const spotlight = on.spotlight && !!ply?.label && SPOTLIGHT_LABELS.includes(ply.label);
+  const spotlight = !!ply && isSpot(index);
+  const story = on.broadcast ? picks[index] : null;
+  // Broadcast graphics are keyed by position so each one plays its entrance animation afresh,
+  // even when the same kind of graphic was already up on the previous position. In manual mode
+  // overlays stay mounted between positions, so the board does not re-animate on every step.
+  const k = on.broadcast ? index : undefined;
+  const dangerLayer = !ply
+    ? null
+    : on.broadcast
+      ? story?.kind === "danger"
+        ? <DangerWash key={k} ply={ply} sides={[story.side!]} hanging={[]} />
+        : story?.kind === "hanging"
+          ? <DangerWash key={k} ply={ply} sides={[]} hanging={story.squares} />
+          : null
+      : on.danger
+        ? <DangerWash ply={ply} />
+        : null;
+  const showThreat = !!ply && (on.broadcast ? story?.kind === "threat" : on.threat && !spotlight);
+
+  // Opening so far (it narrows as theory deepens), and whether the game has left book yet.
+  const opening = ply ? ply.opening : meta.opening;
+  const exitPly = meta.book_exit.ply;
+  const outOfBook = exitPly != null && index > exitPly;
 
   const moveText = prev ? `${Math.floor((index - 1) / 2) + 1}${prev.side === "w" ? "." : "..."} ${prev.san}` : "Start";
 
@@ -99,12 +143,12 @@ export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaul
             animate={!reducedMotion}
             positionKey={index}
             layers={{
-              danger: on.danger && ply ? <DangerWash ply={ply} /> : null,
-              pressure: on.pressure && ply ? <PressureNetwork ply={ply} /> : null,
+              danger: dangerLayer,
               lastMove: prev ? <LastMove uci={prev.uci} /> : null,
-              threat: on.threat && ply && !spotlight ? <ThreatArrow ply={ply} /> : null,
-              spotlight: spotlight && ply ? <Spotlight ply={ply} /> : null,
-              labels: spotlight && ply?.label ? <SpotlightLabel label={ply.label} /> : null,
+              threat: showThreat && ply ? <ThreatArrow key={k} ply={ply} /> : null,
+              // The spotlight slot holds the one-off "moment" graphics: only-move or out-of-book.
+              spotlight: spotlight && ply ? <Spotlight key={k} ply={ply} /> : isBook(index) && prev ? <BookExit key={k} uci={prev.uci} /> : null,
+              labels: spotlight && ply?.label ? <SpotlightLabel key={k} label={ply.label} /> : null,
             }}
           />
         </div>
@@ -122,16 +166,15 @@ export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaul
           )}
           <div className="razor-cell razor-cell-labels">
             <span className="razor-eyebrow">This position</span>
-            <LabelPanel ply={ply} showSpotlight={on.spotlight} showFindability={on.findability} rating={rating} onRating={setRating} />
+            <LabelPanel ply={ply} sharpness={ply ? sharpness[index].value : null} showSpotlight={spotlight} showFindability={on.findability} rating={rating} onRating={setRating} />
           </div>
           <div className="razor-cell razor-cell-chips">
             <span className="razor-eyebrow">Overlays</span>
             <OverlayToggles
               on={on}
               onToggle={(k) => setOverlays((o) => ({ ...o, [k]: !o[k] }))}
-              hidden={isMobile ? ["pressure"] : []}
+              hidden={on.broadcast ? BOARD_OVERLAYS : []}
             />
-            {meta.model_is_placeholder && <p className="razor-note">Risk from a placeholder model.</p>}
           </div>
         </div>
 
@@ -142,7 +185,13 @@ export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaul
               Ply {index} / {last}
             </span>
           </div>
-          <TensionTrack analysis={analysis} index={index} onSeek={(i) => { pb.pause(); pb.setIndex(i); }} showTension={on.tension} />
+          {opening && (
+            <p className="razor-opening">
+              <span className="razor-eco">{opening.eco}</span> {opening.name}
+              {outOfBook && <span className="razor-book-tag"> · Out of book</span>}
+            </p>
+          )}
+          <SharpnessTrack analysis={analysis} index={index} onSeek={(i) => { pb.pause(); pb.setIndex(i); }} show={on.sharpness} />
           <Controls pb={pb} hasTurningPoints={analysis.turning_points.length > 0} />
         </div>
       </div>

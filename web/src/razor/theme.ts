@@ -11,16 +11,22 @@ export const theme = {
     size: 560, // desktop board width in px (scales down on mobile via viewBox)
   },
   overlay: {
-    dangerMaxOpacity: 0.55, // danger wash opacity at v = 1
+    dangerMaxOpacity: 0.75, // danger wash opacity at v = 1
     lastMoveOpacity: 0.4,
-    pressureAttackOpacity: 0.55,
-    pressureDefendOpacity: 0.35,
-    pressureWidthPerWeight: 1.6, // stroke px (board units) per piece weight
     threatWidth: 7,
-    hangingRingWidth: 3,
+    hangingOpacity: 0.9, // deep red square under a hanging piece
+    hangingBorder: 3, // inset border in the alarm colour (board units)
+    bookOutline: 2.5, // outline round the out-of-book move's squares (board units)
+    bookRing: 2, // ripple ring stroke (board units)
+    spotlightOutline: 2.5, // outline round the spotlight's squares (board units)
   },
-  tension: {
-    high: 70, // tension >= this is drawn in the alarm colour (peaks)
+  sharpness: {
+    high: 70, // track value >= this is drawn in the alarm colour (razor-sharp stretches)
+    // Forced-line weighting (charts/sharpness.ts): the longer the line of only-moves the mover
+    // must find from here, the sharper the position.
+    baseWeight: 0.6, // share of the value from the position's own sharpness
+    lineWeight: 40, // most the forced line can add
+    lineDecay: 0.7, // each further only-move on the line adds 70% of the previous step
     trackHeight: 64,
   },
   playback: {
@@ -28,6 +34,22 @@ export const theme = {
     turningPointExtraMs: 1400, // extra dwell at turning points ("slowed at turning points")
     speeds: [0.5, 1, 2] as const,
     pageJump: 10, // PageUp / PageDown on the track
+  },
+  // Broadcast director (director.ts): one board story per position.
+  broadcast: {
+    threatMinGain: 25, // opponent win% gain that makes a threat worth the screen (data keeps >= 15)
+    dangerMin: 0.75, // summed king-zone danger (0-1 per square) that makes a king "exposed"
+    fatigue: 2, // after this many positions in a row of one story, cut to another if one qualifies
+  },
+  // Entrance animations for board overlays (keyframes in razor.css, "Entrance animations").
+  // Milliseconds; scales are multiples of a square's size. One vocabulary (rings, traced
+  // outlines, pills), a different choreography per overlay so each moment reads differently.
+  anim: {
+    book: { rippleMs: 900, rippleStaggerMs: 180, rippleScale: 2.6, traceDelayMs: 120, traceMs: 420, traceStaggerMs: 160, pillDelayMs: 520, pillMs: 320 },
+    spotlight: { convergeMs: 520, convergeStaggerMs: 120, convergeScale: 2.8, traceDelayMs: 380, traceMs: 360, traceStaggerMs: 120, pillDelayMs: 420, pillMs: 300 },
+    threat: { drawMs: 380, headDelayMs: 330, headMs: 220, pulseDelayMs: 380, pulseMs: 600, pulseScale: 1.9, pillDelayMs: 300, pillMs: 300 },
+    danger: { pulseMs: 700, pulseScale: 3.2, ringStepMs: 90, washMs: 360 },
+    hanging: { popMs: 300, traceDelayMs: 160, traceMs: 360, staggerMs: 140 },
   },
   motion: {
     durationMs: 300, // 250-400ms ease-out, nothing bouncy
@@ -42,6 +64,9 @@ export const theme = {
   findability: {
     ratings: [1200, 1600, 2000] as const,
     defaultRating: 2000,
+    // The only-move spotlight shows only when the human odds at the selected rating are BELOW
+    // this: an only move most players would find anyway (a recapture, an obvious trade) is no story.
+    spotlightMaxOdds: 0.5,
   },
   mobileBreakpoint: 820, // px; below this the player stacks vertically
 } as const;
@@ -66,7 +91,8 @@ export interface Palette {
   boardInk: string; // coordinates, spotlight outline and defence lines drawn ON the board
   lastMove: string; // tint on the last move's squares
   boardPill: string; // in-board label pills ("1 move holds", "Threat" uses alarm)
-  alarm: string; // the ONE alarm colour: danger, threats, high tension
+  hanging: string; // deep red fill under hanging pieces
+  alarm: string; // the ONE alarm colour: danger, threats, razor-sharp stretches on the track
   calm: string; // White's side of the win bar, defence edges, last move
   winBlack: string; // Black's side of the win bar
 }
@@ -85,6 +111,7 @@ export const palettes: Record<"light" | "dark", Palette> = {
     boardInk: "#1B1B1B",
     lastMove: "#2E5E8C",
     boardPill: "#1B1B1B",
+    hanging: "#8E0B20",
     alarm: "#C8102E",
     calm: "#2E5E8C",
     winBlack: "#1B1B1B",
@@ -103,6 +130,7 @@ export const palettes: Record<"light" | "dark", Palette> = {
     boardInk: "#16273A",
     lastMove: "#F4D35E", // warm tint: blue would vanish on a blue board
     boardPill: "#141414",
+    hanging: "#A3122B",
     alarm: "#F0384F", // brighter than the light-mode red so it reads on near-black
     calm: "#6EA2D6", // lighter blue for the same reason
     winBlack: "#3A3A40",
@@ -110,16 +138,20 @@ export const palettes: Record<"light" | "dark", Palette> = {
 };
 
 /** Overlay toggles (HANDOFF 9.2). Clocks are automatic when present, so not a toggle. */
-export type OverlayKey = "winBar" | "tension" | "spotlight" | "findability" | "danger" | "threat" | "pressure";
+export type OverlayKey = "broadcast" | "winBar" | "sharpness" | "spotlight" | "book" | "findability" | "danger" | "threat";
+
+/** Board overlays the broadcast director controls; their chips hide while Broadcast is on. */
+export const BOARD_OVERLAYS: OverlayKey[] = ["spotlight", "book", "danger", "threat"];
 
 export const OVERLAYS: { key: OverlayKey; label: string; defaultOn: boolean }[] = [
+  { key: "broadcast", label: "Broadcast", defaultOn: true },
   { key: "winBar", label: "Win %", defaultOn: true },
-  { key: "tension", label: "Tension", defaultOn: true },
+  { key: "sharpness", label: "Sharpness", defaultOn: true },
   { key: "spotlight", label: "Only move", defaultOn: true },
-  { key: "findability", label: "Find it", defaultOn: true },
+  { key: "book", label: "Out of book", defaultOn: true },
+  { key: "findability", label: "Human odds", defaultOn: true },
   { key: "danger", label: "Danger", defaultOn: true },
   { key: "threat", label: "Threat", defaultOn: true },
-  { key: "pressure", label: "Pressure", defaultOn: false },
 ];
 
 export const SPOTLIGHT_LABELS = ["1 winning move", "1 move holds"];

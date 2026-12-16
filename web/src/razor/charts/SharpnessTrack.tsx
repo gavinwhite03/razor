@@ -4,37 +4,40 @@ import { area, curveMonotoneX } from "d3-shape";
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { theme } from "../theme";
 import type { GameAnalysis } from "../types/gameAnalysis";
+import { sharpnessSeries } from "./sharpness";
 
 /**
- * Tension track (HANDOFF 5.6): an area chart of tension across the whole game that doubles as
- * the move scrubber. Click or drag anywhere to jump; ←/→ (handled by useKeyboard) step.
+ * Sharpness track (replaces the brief's tension track, HANDOFF 5.6): an area chart of how
+ * unforgiving each position is, across the whole game. It doubles as the move scrubber.
+ * Sharpness comes from the engine alone (how few legal moves hold), not from the player model,
+ * and is lifted by the length of the forced line the mover must find (see sharpness.ts). Click or drag anywhere to jump; ←/→ (handled by useKeyboard) step.
  *
  * How the D3 part works, for readers new to D3:
  *  - `scaleLinear` makes functions that map data values to pixels. `x(i)` turns a position
- *    index (0 .. number of plies) into a horizontal pixel; `y(t)` turns tension 0-100 into a
+ *    index (0 .. number of plies) into a horizontal pixel; `y(s)` turns sharpness 0-100 into a
  *    vertical pixel (inverted, because SVG y grows downwards).
  *  - `area()` is a path generator: given points it returns an SVG path string `d` for a
  *    filled shape between a baseline (y0) and a line (y1). We only use D3 to compute numbers
  *    and strings; React renders the SVG elements. D3 never touches the DOM here.
  *  - `x.invert(px)` maps a pixel back to an index, which is how clicks become positions.
  */
-export function TensionTrack({
+export function SharpnessTrack({
   analysis,
   index,
   onSeek,
-  showTension,
+  show,
 }: {
   analysis: GameAnalysis;
   index: number;
   onSeek: (i: number) => void;
-  showTension: boolean;
+  show: boolean;
 }) {
   const c = useColors();
   const { plies, turning_points: turningPoints } = analysis;
   const last = plies.length;
   const ref = useRef<HTMLDivElement>(null);
   const width = useWidth(ref);
-  const height = theme.tension.trackHeight;
+  const height = theme.sharpness.trackHeight;
   const pad = { top: 8, bottom: 14, x: 6 };
 
   // Scales are recomputed only when the size or game changes (useMemo).
@@ -42,13 +45,17 @@ export function TensionTrack({
   const y = useMemo(() => scaleLinear().domain([0, 100]).range([height - pad.bottom, pad.top]), [height, pad.bottom, pad.top]);
 
   // Points: one per position with ply data (the final position has none, so it repeats the last
-  // tension to keep the shape flush with the right edge).
-  const points = useMemo(() => [...plies.map((p, i) => [i, p.tension] as const), [last, plies[last - 1]?.tension ?? 0] as const], [plies, last]);
+  // value to keep the shape flush with the right edge).
+  const series = useMemo(() => sharpnessSeries(plies), [plies]);
+  const values = useMemo(() => series.map((p) => p.value), [series]);
+  const points = useMemo(() => [...values.map((v, i) => [i, v] as const), [last, values[last - 1] ?? 0] as const], [values, last]);
 
-  // The area generator: x from the index, baseline at tension 0, top at the tension value.
-  // curveMonotoneX smooths the line without overshooting peaks (no fake tension).
-  const pathFor = useMemo(
-    () =>
+  // The area generator: x from the index, baseline at 0, top at the sharpness value.
+  // curveMonotoneX smooths the line without overshooting peaks (no fake drama).
+  // Note: d3 setters such as .defined() MODIFY the generator in place, so the peak path gets its
+  // own generator; reusing one would filter the main area too.
+  const makeArea = useMemo(
+    () => () =>
       area<readonly [number, number]>()
         .x((d) => x(d[0]))
         .y0(y(0))
@@ -56,9 +63,12 @@ export function TensionTrack({
         .curve(curveMonotoneX),
     [x, y],
   );
-  const d = pathFor(points) ?? "";
-  // Peaks: same shape but only where tension is high, drawn on top in the alarm colour.
-  const peakD = pathFor.defined((p) => p[1] >= theme.tension.high)(points) ?? "";
+  const d = makeArea()(points) ?? "";
+  // Peaks: same shape but only where the position is razor-sharp, drawn in the alarm colour.
+  // A point is drawn if it or a neighbour is high, so a one-ply spike still has width (a red
+  // triangle) instead of collapsing to a zero-width line.
+  const isHigh = (i: number) => (points[i]?.[1] ?? 0) >= theme.sharpness.high;
+  const peakD = makeArea().defined((_, i) => isHigh(i - 1) || isHigh(i) || isHigh(i + 1))(points) ?? "";
 
   // Pointer scrubbing: capture the pointer so dragging outside the track keeps working.
   const dragging = useRef(false);
@@ -69,7 +79,8 @@ export function TensionTrack({
 
   const current = index < last ? plies[index] : null;
   const valueText = current
-    ? `Before ${moveLabel(index, current.san, current.side)}, tension ${Math.round(current.tension)}`
+    ? `Before ${moveLabel(index, current.san, current.side)}, sharpness ${Math.round(values[index])}` +
+      (series[index].line > 1 ? `, ${series[index].line}-move forced line` : "")
     : "Final position";
 
   return (
@@ -95,7 +106,7 @@ export function TensionTrack({
       <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
         {/* Hairline baseline */}
         <line x1={pad.x} x2={width - pad.x} y1={y(0)} y2={y(0)} stroke={c.hairline} />
-        {showTension && (
+        {show && (
           <>
             <path d={d} fill={c.ink} fillOpacity={0.12} stroke={c.ink} strokeOpacity={0.45} strokeWidth={1} />
             <path d={peakD} fill={c.alarm} fillOpacity={0.55} />
@@ -108,7 +119,7 @@ export function TensionTrack({
         {/* Current-position marker; the CSS transition on transform tweens it between plies */}
         <g className="razor-tween" style={{ transform: `translateX(${x(index)}px)` }}>
           <line x1={0} x2={0} y1={pad.top - 4} y2={y(0)} stroke={c.ink} strokeWidth={1.5} />
-          <circle cx={0} cy={showTension && current ? y(current.tension) : y(0)} r={4.5} fill={c.ink} stroke={c.bg} strokeWidth={2} />
+          <circle cx={0} cy={show && current ? y(values[index]) : y(0)} r={4.5} fill={c.ink} stroke={c.bg} strokeWidth={2} />
         </g>
       </svg>
     </div>

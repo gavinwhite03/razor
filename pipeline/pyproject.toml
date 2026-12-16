@@ -22,7 +22,7 @@ dev = ["pytest>=8", "ruff>=0.5"]
 include = ["razor_pipeline*"]
 
 [tool.setuptools.package-data]
-razor_pipeline = ["data_files/*.pgn"]
+razor_pipeline = ["data_files/*.pgn", "data_files/openings/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
