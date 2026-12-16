@@ -1,0 +1,14 @@
+{
+  "with_clock": {
+    "beats_sharpness": true,
+    "beats_rating_clock": true,
+    "calibration_error": 0.0045,
+    "calibration_ok": true
+  },
+  "no_clock": {
+    "beats_sharpness": true,
+    "beats_rating_clock": true,
+    "calibration_error": 0.0039,
+    "calibration_ok": true
+  }
+}

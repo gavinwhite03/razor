@@ -43,6 +43,21 @@ def move_spread(afters: Sequence[float]) -> MoveSpread:
     )
 
 
+def is_only_move(s: MoveSpread) -> bool:
+    """Exactly one move must be found here (used by the forced line).
+
+    A side that is winning (best >= WIN_THRESHOLD) needs only to STAY winning, so the test is
+    "exactly one move keeps the win": a move that drops 85% to 74% fails the hold margin but
+    still wins, and is no blunder. Otherwise the test is "exactly one move holds".
+    A single legal move is never an only-move: there is nothing to find.
+    """
+    if s.n <= 1:
+        return False
+    if s.best >= config.WIN_THRESHOLD:
+        return s.winning_count == 1
+    return s.holds_count == 1
+
+
 def sharpness(holds_count: int, n: int) -> float:
     """100 when one move holds, 0 when every move holds (HANDOFF 5.4)."""
     if n <= 1:
@@ -76,9 +91,19 @@ def is_spotlight(label: str | None) -> bool:
     return label in SPOTLIGHT_LABELS
 
 
-def show_findability(label: str | None, s: MoveSpread) -> bool:
-    """HANDOFF 5.7: findability only matters when the best move clearly stands out."""
-    return is_spotlight(label) or s.best_minus_second >= config.FINDABILITY_GAP
+def good_moves(sweep: dict[str, float]) -> list[str]:
+    """The moves that "work" here, for human odds (same test as is_only_move).
+
+    A side that is winning (best >= WIN_THRESHOLD) needs only to stay winning: every move that
+    keeps it >= WIN_THRESHOLD works. Otherwise every move within HOLD_MARGIN of the best works.
+    Where one move stands alone this is just the best move.
+    """
+    if not sweep:
+        return []
+    best = max(sweep.values())
+    if best >= config.WIN_THRESHOLD:
+        return [u for u, w in sweep.items() if w >= config.WIN_THRESHOLD]
+    return [u for u, w in sweep.items() if w >= best - config.HOLD_MARGIN]
 
 
 def classify(played_drop: float) -> str:

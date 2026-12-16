@@ -25,8 +25,9 @@ import chess.pgn
 import jsonschema
 
 from . import board_features as bf
-from . import config, metrics
+from . import config, metrics, openings, risk_model
 from .engine import Engine, Limit
+from .features import ClockState, position_features
 
 if TYPE_CHECKING:
     from .maia import Maia
@@ -140,6 +141,88 @@ def engine_position(
     return result
 
 
+# --- forced line (sharpness look-ahead) --------------------------------------------------------
+def _line_node(
+    eng: Engine, board: chess.Board, settings: Settings, cache_dir: Path | None, memo: dict[str, Any]
+) -> dict[str, Any]:
+    """One position on a forced line: {"n": legal moves, "only": is it an only-move, "best": uci|None}.
+
+    Memoised for the game (lines from neighbouring positions overlap) and cached on disk.
+    """
+    fen = board.fen()
+    if fen in memo:
+        return memo[fen]
+    path = None
+    if cache_dir is not None:
+        key = (
+            f"line3|{fen}|{settings.key()}|{eng.version}|{config.PRESCREEN_MARGIN}"
+            f"|{config.HOLD_MARGIN}|{config.WIN_THRESHOLD}"
+        )
+        path = cache_dir / f"{hashlib.sha1(key.encode()).hexdigest()}.json"
+        if path.exists():
+            memo[fen] = json.loads(path.read_text(encoding="utf-8"))
+            return memo[fen]
+    sweep = eng.analyse_all_moves(board, settings.sweep, settings.prescreen)
+    spread = metrics.move_spread(list(sweep.values()))
+    node = {
+        "n": spread.n,
+        "only": bool(sweep) and metrics.is_only_move(spread),
+        "best": max(sweep, key=sweep.get) if sweep else None,
+    }
+    if path is not None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(node), encoding="utf-8")
+    memo[fen] = node
+    return node
+
+
+def forced_line(
+    eng: Engine,
+    board: chess.Board,
+    first_best: str,
+    settings: Settings,
+    cache_dir: Path | None,
+    memo: dict[str, Any],
+) -> dict[str, Any]:
+    """How long a line of only-moves the side to move must find from here.
+
+    Call only when ``board`` is an only-move position (metrics.is_only_move; its best move is
+    ``first_best``). Walks the engine's line: the mover plays the only move, the opponent plays its
+    best reply, and at the mover's next turn we check again. For a side that is winning, an
+    only-move is the single move that keeps it winning, so routine conversion does not count.
+    ``length`` counts the mover's only-moves in a row; a
+    move with no alternative (one legal move) is played through without counting or stopping,
+    since nothing has to be found there. The walk stops when the mover has a choice of moves, the
+    game ends, or FORCED_LINE_MAX is reached. ``san`` is the line up to and including
+    the last only-move (opponent replies included), for display.
+    """
+    b = board.copy(stack=False)
+    sans: list[str] = []
+    length = 0
+    keep = 0  # len(sans) at the last counted only-move
+    move_uci: str | None = first_best
+    while move_uci is not None:
+        move = chess.Move.from_uci(move_uci)
+        forced_by_rules = b.legal_moves.count() == 1
+        sans.append(b.san(move))
+        b.push(move)
+        if not forced_by_rules:
+            length += 1
+            keep = len(sans)
+        if b.is_game_over() or length >= config.FORCED_LINE_MAX:
+            break
+        reply = _line_node(eng, b, settings, cache_dir, memo)["best"]  # opponent: engine's best
+        if reply is None:
+            break
+        sans.append(b.san(chess.Move.from_uci(reply)))
+        b.push(chess.Move.from_uci(reply))
+        if b.is_game_over():
+            break
+        node = _line_node(eng, b, settings, cache_dir, memo)
+        move_uci = node["best"] if node["n"] == 1 or node["only"] else None
+    return {"length": length, "san": sans[:keep]}
+
+
 # --- main analysis -----------------------------------------------------------------------------
 def analyze_game(
     pgn_text: str,
@@ -152,6 +235,7 @@ def analyze_game(
     source_url: str | None = None,
     max_plies: int | None = None,
     progress: Callable[[float], None] | None = None,
+    use_explorer: bool = True,
 ) -> dict[str, Any]:
     game = read_pgn(pgn_text)
     h = game.headers
@@ -164,6 +248,18 @@ def analyze_game(
     tc = _time_control(h)
     has_clocks = tc is not None and all(n.clock() is not None for n in nodes)
     clocks = {"w": tc[0], "b": tc[0]} if has_clocks and tc else None
+
+    opening_info = opening_meta([n.move for n in nodes], use_explorer)
+    variant = "with_clock" if has_clocks else "no_clock"
+    model = risk_model.load(variant) if risk_model.available(variant) else None
+    white_rating, black_rating = _rating(h, "WhiteElo"), _rating(h, "BlackElo")
+    # Ratings above the training data's top band are clamped into it (HANDOFF 6.5).
+    model_elo = {
+        "w": min(white_rating or config.DEFAULT_RATING, config.HERO_RATING_CLAMP),
+        "b": min(black_rating or config.DEFAULT_RATING, config.HERO_RATING_CLAMP),
+    }
+    feature_rows: list[dict[str, float]] = []
+    line_memo: dict[str, Any] = {}
 
     board = game.board()
     total = len(nodes) + 1  # +1 for the final position's eval
@@ -182,11 +278,28 @@ def analyze_game(
         best_move = chess.Move.from_uci(best_uci)
         played_drop = max(0.0, spread.best - sweep[move.uci()])
         classification = "best" if move.uci() == best_uci else metrics.classify(played_drop)
-        risk = metrics.placeholder_blunder_risk(sharp)
+        risk = metrics.placeholder_blunder_risk(sharp)  # replaced below when a trained model exists
+        other = "b" if side == "w" else "w"
+        clock_state = (
+            ClockState(base=tc[0], inc=tc[1], mover=clocks[side], opponent=clocks[other])
+            if clocks is not None and tc is not None
+            else None
+        )
+        feature_rows.append(
+            position_features(board, spread, spread.best, model_elo[side], model_elo[other], i + 1, clock_state)
+        )
 
+        line = (
+            forced_line(eng, board, best_uci, settings, cache_dir, line_memo)
+            if metrics.is_only_move(spread)
+            else {"length": 0, "san": []}
+        )
+
+        # Human odds for every position: the chance a player at each reference rating picks a
+        # move that works (metrics.good_moves). A position with one legal move has nothing to find.
         findability = None
-        if maia is not None and metrics.show_findability(label, spread):
-            findability = maia.findability(board.fen(), best_uci, side)
+        if maia is not None and spread.n > 1:
+            findability = maia.findability(board.fen(), metrics.good_moves(sweep))
 
         plies.append(
             {
@@ -207,11 +320,12 @@ def analyze_game(
                 "played_drop": round(played_drop, 1),
                 "classification": classification,
                 "findability": findability,
+                "forced_line": line,
                 "danger": bf.danger_zones(board),
                 "hanging": bf.hanging_pieces(board),
                 "threat": ep["threat"],
-                "pressure": bf.pressure_network(board),
                 "clock": None if clocks is None or tc is None else {**clocks, "base": tc[0], "inc": tc[1]},
+                "opening": opening_info["by_position"][i],
             }
         )
         win_white_by_position.append(ep["win_white"])
@@ -221,12 +335,16 @@ def analyze_game(
         if progress:
             progress((i + 1) / total)
 
+    if model is not None:
+        for row, risk in zip(plies, model.predict_many(feature_rows), strict=True):
+            row["blunder_risk"] = round(risk, 3)
+            row["tension"] = round(100 * risk, 1)
+
     final = engine_position(eng, board, settings, cache_dir)
     win_white_by_position.append(final["win_white"])
     if progress:
         progress(1.0)
 
-    white_rating, black_rating = _rating(h, "WhiteElo"), _rating(h, "BlackElo")
     return {
         "meta": {
             "id": game_id,
@@ -237,8 +355,8 @@ def analyze_game(
             "result": h.get("Result", "*") if h.get("Result") in ("1-0", "0-1", "1/2-1/2") else "*",
             "source_url": source_url,
             "has_clocks": has_clocks,
-            "model_variant": "with_clock" if has_clocks else "no_clock",
-            "model_is_placeholder": True,
+            "model_variant": variant,
+            "model_is_placeholder": model is None,
             "ratings_clamped": any(
                 r is not None and r > config.HERO_RATING_CLAMP for r in (white_rating, black_rating)
             ),
@@ -253,9 +371,27 @@ def analyze_game(
             "razor_version": config.RAZOR_VERSION,
             "final_fen": board.fen(),
             "final_win_white": round(final["win_white"], 1),
+            "opening": opening_info["final"],
+            "book_exit": opening_info["book_exit"],
         },
         "plies": plies,
         "turning_points": metrics.turning_points(win_white_by_position),
+    }
+
+
+# --- openings ----------------------------------------------------------------------------------
+def opening_meta(moves: list[chess.Move], use_explorer: bool) -> dict[str, Any]:
+    """Opening name per position (named-lines list) and the out-of-book move (masters explorer)."""
+    track = openings.track(moves)
+    exit_ = openings.book_exit(moves, track.exit_ply, use_explorer)
+
+    def js(o: openings.Opening | None) -> dict[str, str] | None:
+        return None if o is None else {"eco": o.eco, "name": o.name}
+
+    return {
+        "by_position": [js(o) for o in track.by_position],
+        "final": js(track.by_position[-1]),
+        "book_exit": {"ply": exit_.ply, "source": exit_.source, "master_games": exit_.games},
     }
 
 
@@ -266,6 +402,7 @@ def build_dummy(pgn_text: str, game_id: str) -> dict[str, Any]:
     h = game.headers
     board = game.board()
     plies: list[dict[str, Any]] = []
+    opening_info = opening_meta(list(game.mainline_moves()), use_explorer=False)
     for i, move in enumerate(game.mainline_moves()):
         san = board.san(move)
         plies.append(
@@ -275,8 +412,9 @@ def build_dummy(pgn_text: str, game_id: str) -> dict[str, Any]:
                 "best_move": {"uci": move.uci(), "san": san}, "legal_moves": board.legal_moves.count(),
                 "holds_count": 1, "winning_count": 0, "label": None, "sharpness": 0.0,
                 "blunder_risk": 0.0, "tension": 0.0, "played_drop": 0.0, "classification": "best",
-                "findability": None, "danger": {"w": [], "b": []}, "hanging": [], "threat": None,
-                "pressure": {"attack": [], "defend": []}, "clock": None,
+                "findability": None, "forced_line": {"length": 0, "san": []},
+                "danger": {"w": [], "b": []}, "hanging": [], "threat": None,
+                "clock": None, "opening": opening_info["by_position"][i],
             }
         )
         board.push(move)
@@ -290,6 +428,7 @@ def build_dummy(pgn_text: str, game_id: str) -> dict[str, Any]:
             "model_is_placeholder": True, "ratings_clamped": False,
             "engine": {"name": "none", "version": "dummy", "depth_best": None, "depth_sweep": None},
             "razor_version": config.RAZOR_VERSION, "final_fen": board.fen(), "final_win_white": 50.0,
+            "opening": opening_info["final"], "book_exit": opening_info["book_exit"],
         },
         "plies": plies,
         "turning_points": [],

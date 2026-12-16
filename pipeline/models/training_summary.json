@@ -1,0 +1,59 @@
+[
+  {
+    "variant": "with_clock",
+    "best_iteration": 130,
+    "features": [
+      "mover_rating",
+      "rating_diff",
+      "ply",
+      "game_phase",
+      "mover_win_before",
+      "sharpness",
+      "holds_count",
+      "legal_moves",
+      "best_minus_second",
+      "in_check",
+      "material_balance",
+      "king_danger_self",
+      "king_danger_opp",
+      "hanging_pieces_self",
+      "time_control_base",
+      "increment",
+      "clock_seconds",
+      "clock_fraction",
+      "opponent_clock_fraction"
+    ],
+    "rows": {
+      "train": 27138,
+      "early_stop": 2891,
+      "val": 6317,
+      "test": 6605
+    }
+  },
+  {
+    "variant": "no_clock",
+    "best_iteration": 159,
+    "features": [
+      "mover_rating",
+      "rating_diff",
+      "ply",
+      "game_phase",
+      "mover_win_before",
+      "sharpness",
+      "holds_count",
+      "legal_moves",
+      "best_minus_second",
+      "in_check",
+      "material_balance",
+      "king_danger_self",
+      "king_danger_opp",
+      "hanging_pieces_self"
+    ],
+    "rows": {
+      "train": 27138,
+      "early_stop": 2891,
+      "val": 6317,
+      "test": 6605
+    }
+  }
+]

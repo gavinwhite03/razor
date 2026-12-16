@@ -5,17 +5,20 @@ type Rating = (typeof theme.findability.ratings)[number];
 
 /**
  * The terse numeric labels for the current position (HANDOFF 5.3): the move-count label
- * ("1 move holds", "3 of 34 hold") as a headline, then "Risk" and "find it" as stat cells with
+ * ("1 move holds", "3 of 34 hold") as a headline, then "Sharpness" (same value as the track) and "Human odds" (Maia-2 findability) as stat cells with
  * the findability rating toggle. A polite live region announces label changes.
  */
 export function LabelPanel({
   ply,
+  sharpness,
   showSpotlight,
   showFindability,
   rating,
   onRating,
 }: {
   ply: Ply | null;
+  /** The track's value for this position (streak-weighted, see charts/sharpness.ts). */
+  sharpness: number | null;
   showSpotlight: boolean;
   showFindability: boolean;
   rating: Rating;
@@ -37,19 +40,21 @@ export function LabelPanel({
       {ply && (
         <div className="razor-stats">
           <span className="razor-stat">
-            <b>{Math.round(ply.blunder_risk * 100)}%</b>
-            <small>Risk</small>
+            <b>{sharpness != null ? Math.round(sharpness) : "–"}</b>
+            <small>Sharpness</small>
+            {/* The forced line behind a high value, on its own line so it never breaks mid-word. */}
+            {ply.forced_line.length > 1 && <small>{ply.forced_line.length}-move line</small>}
           </span>
           {showFindability && (
             <span className="razor-stat">
               <b>{find != null ? formatPct(find) : "–"}</b>
-              <small>find it · {rating}</small>
+              <small>Human odds</small>
             </span>
           )}
         </div>
       )}
       {ply && showFindability && (
-        <div className="razor-segmented" role="group" aria-label="Reference rating for find it">
+        <div className="razor-segmented" role="group" aria-label="Rating for human odds">
           {theme.findability.ratings.map((r) => (
             <button key={r} type="button" aria-pressed={r === rating} onClick={() => onRating(r)}>
               {r}

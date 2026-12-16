@@ -1,13 +1,6 @@
 /* Generated from schema/game_analysis.schema.json by npm run gen:types. Do not edit. */
 
 export type Square = string;
-/**
- * [from, to] squares. Optional third element is the source piece weight.
- *
- * @minItems 2
- * @maxItems 3
- */
-export type Edge = [Square, Square] | [Square, Square, number];
 
 /**
  * Per-ply Razor analysis of one finished chess game. Single source of truth shared by the pipeline, the API and the web app.
@@ -48,6 +41,24 @@ export interface Meta {
    * White win% of the final position (the scrubber's end state).
    */
   final_win_white: number;
+  /**
+   * Last named opening of the game.
+   */
+  opening: Opening | null;
+  /**
+   * The move that leaves opening theory.
+   */
+  book_exit: {
+    /**
+     * Index of the move that leaves book; null = never left it.
+     */
+    ply: number | null;
+    /**
+     * masters = Lichess masters explorer (< BOOK_MIN_GAMES games); named_lines = offline fallback.
+     */
+    source: "masters" | "named_lines";
+    master_games: number | null;
+  };
 }
 export interface Player {
   name: string;
@@ -60,6 +71,10 @@ export interface Engine {
   depth_sweep: number | null;
   time_best_s?: number | null;
   time_sweep_s?: number | null;
+}
+export interface Opening {
+  eco: string;
+  name: string;
 }
 export interface Ply {
   /**
@@ -88,24 +103,31 @@ export interface Ply {
   played_drop: number;
   classification: "best" | "good" | "inaccuracy" | "mistake" | "blunder";
   findability: Findability | null;
+  /**
+   * Sharpness look-ahead. From an only-move position, the engine's line is followed and the mover's consecutive only-moves are counted (moves with a single legal option are played through without counting). An only-move is the one move that holds; for a side that is winning (>= 70 win%), the one move that keeps it winning. length 0 means this is not an only-move position. san is the line up to the last only-move, opponent replies included.
+   */
+  forced_line: {
+    length: number;
+    san: string[];
+  };
   danger: {
     w: DangerSquare[];
     b: DangerSquare[];
   };
   hanging: Square[];
   threat: Threat | null;
-  pressure: {
-    attack: Edge[];
-    defend: Edge[];
-  };
   clock: Clock | null;
+  /**
+   * Named opening reached so far at this position (Lichess opening list).
+   */
+  opening: Opening | null;
 }
 export interface Move {
   uci: string;
   san: string;
 }
 /**
- * Maia-2 probability that a human of this rating plays the best move.
+ * Maia-2 probability that a human of this rating plays a move that works: one within the hold margin of the best, or for a side that is winning (>= 70 win%), one that keeps it winning. With a single such move, the odds of finding it. Null only when there is one legal move.
  */
 export interface Findability {
   "1200": number;

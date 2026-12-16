@@ -28,7 +28,7 @@ def test_display_name_and_time_control():
 @needs_engine
 def test_short_game_with_clocks_is_schema_valid(tmp_path):
     with Engine(threads=1, hash_mb=16) as eng:
-        out = ag.analyze_game(CLOCK_PGN, "t", eng, settings=FAST, cache_dir=tmp_path)
+        out = ag.analyze_game(CLOCK_PGN, "t", eng, settings=FAST, cache_dir=tmp_path, use_explorer=False)
     ag.validate(out)
     meta, plies = out["meta"], out["plies"]
     assert meta["has_clocks"] and meta["model_variant"] == "with_clock"
@@ -39,7 +39,7 @@ def test_short_game_with_clocks_is_schema_valid(tmp_path):
     assert 6 in out["turning_points"] or 5 in out["turning_points"]
     # Cache hit on rerun gives identical output.
     with Engine(threads=1, hash_mb=16) as eng:
-        assert ag.analyze_game(CLOCK_PGN, "t", eng, settings=FAST, cache_dir=tmp_path) == out
+        assert ag.analyze_game(CLOCK_PGN, "t", eng, settings=FAST, cache_dir=tmp_path, use_explorer=False) == out
 
 
 def test_too_long_game_is_rejected():
@@ -47,3 +47,52 @@ def test_too_long_game_is_rejected():
 
     with pytest.raises(ValueError, match="too long"):
         ag.analyze_game(CLOCK_PGN, "t", None, max_plies=3)  # type: ignore[arg-type]
+
+
+def _fake_nodes(monkeypatch, nodes):
+    """Replace the engine look-up on the forced line with a table keyed by the moves played so far."""
+    import chess
+
+    def node(eng, board, settings, cache_dir, memo):
+        played = " ".join(m.uci() for m in board.move_stack)
+        return nodes[played]
+
+    monkeypatch.setattr(ag, "_line_node", node)
+    return chess.Board()
+
+
+def test_forced_line_counts_consecutive_only_moves(monkeypatch):
+    board = _fake_nodes(
+        monkeypatch,
+        {
+            "e2e4": {"n": 20, "only": False, "best": "e7e5"},  # opponent reply
+            "e2e4 e7e5": {"n": 29, "only": True, "best": "g1f3"},  # only move again
+            "e2e4 e7e5 g1f3": {"n": 27, "only": False, "best": "b8c6"},
+            "e2e4 e7e5 g1f3 b8c6": {"n": 27, "only": False, "best": "f1b5"},  # a choice: line ends
+        },
+    )
+    line = ag.forced_line(None, board, "e2e4", None, None, {})
+    assert line == {"length": 2, "san": ["e4", "e5", "Nf3"]}
+
+
+def test_forced_line_is_capped(monkeypatch):
+    from razor_pipeline import config
+
+    monkeypatch.setattr(config, "FORCED_LINE_MAX", 1)
+    board = _fake_nodes(monkeypatch, {"e2e4": {"n": 20, "only": False, "best": "e7e5"}})
+    assert ag.forced_line(None, board, "e2e4", None, None, {}) == {"length": 1, "san": ["e4"]}
+
+
+
+def test_only_move_rule_for_a_winning_side():
+    from razor_pipeline import metrics
+
+    # Losing or level: exactly one move within the hold margin.
+    assert metrics.is_only_move(metrics.move_spread([55, 30, 20]))
+    assert not metrics.is_only_move(metrics.move_spread([55, 50, 20]))
+    # Winning: 85 -> 74 fails the hold margin but still wins, so this is no only-move...
+    assert not metrics.is_only_move(metrics.move_spread([85, 74, 20]))
+    # ...while one move keeping the win, the rest throwing it away, is.
+    assert metrics.is_only_move(metrics.move_spread([85, 60, 20]))
+    # A single legal move has nothing to find.
+    assert not metrics.is_only_move(metrics.move_spread([40]))

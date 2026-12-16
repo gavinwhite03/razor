@@ -1,7 +1,8 @@
-"""Static board features: danger zones, hanging pieces, pressure network, material (HANDOFF 5.8, 5.10).
+"""Static board features: danger zones, hanging pieces, material (HANDOFF 5.8, 5.10).
 
-Pure python-chess, no engine. "Attacks" are direct attacks as python-chess reports them
-(pinned pieces still count, x-rays do not). Good enough for a visual layer and a model feature.
+Pure python-chess, no engine. Danger zones use "effective" attackers (see effective_attackers):
+pinned pieces only count along their pin line, and pieces lined up behind a friendly attacker
+(x-ray batteries, e.g. a queen behind a rook) count too. Hanging pieces use direct attacks.
 """
 
 from __future__ import annotations
@@ -21,9 +22,32 @@ def _value(piece: chess.Piece) -> int:
     return config.PIECE_VALUE[piece.symbol().lower()]
 
 
+def effective_attackers(board: chess.Board, color: chess.Color, square: chess.Square) -> list[chess.Square]:
+    """Pieces of ``color`` that can really bring force to ``square``.
+
+    * X-rays: attackers are found in waves. After each wave, those pieces are lifted off a copy
+      of the occupancy, which reveals sliders standing behind them on the same line (a rook
+      behind a rook, a queen behind a bishop, a bishop behind a pawn). Only ``color``'s own pieces
+      are lifted, so an enemy piece in the way still blocks.
+    * Pins: a piece pinned to its own king counts only if ``square`` lies on its pin line
+      (it can still move along the pin, never off it).
+    """
+    occupied = board.occupied
+    found: list[chess.Square] = []
+    seen = 0
+    while True:
+        wave = board.attackers_mask(color, square, occupied) & board.occupied_co[color] & ~seen
+        if not wave:
+            break
+        seen |= wave
+        occupied &= ~wave
+        found.extend(chess.scan_forward(wave))
+    return [sq for sq in found if not board.is_pinned(color, sq) or square in board.pin(color, sq)]
+
+
 def _weighted(board: chess.Board, color: chess.Color, square: chess.Square, *, skip_king: bool) -> int:
     total = 0
-    for sq in board.attackers(color, square):
+    for sq in effective_attackers(board, color, square):
         piece = board.piece_at(sq)
         if piece is None or (skip_king and piece.piece_type == chess.KING):
             continue
@@ -92,24 +116,6 @@ def hanging_pieces(board: chess.Board, color: chess.Color | None = None) -> list
         for sq, piece in sorted(board.piece_map().items())
         if piece.color in colors and is_hanging(board, sq)
     ]
-
-
-def pressure_network(board: chess.Board) -> dict[str, list[list]]:
-    """Attack edges (piece -> enemy piece it attacks) and defence edges (piece -> friend it defends).
-
-    Each edge is [from, to, weight] where weight is the source piece's PIECE_WEIGHT (line thickness).
-    """
-    attack: list[list] = []
-    defend: list[list] = []
-    for sq, piece in sorted(board.piece_map().items()):
-        w = _weight(piece)
-        for target in board.attacks(sq):
-            other = board.piece_at(target)
-            if other is None:
-                continue
-            edge = [chess.square_name(sq), chess.square_name(target), w]
-            (defend if other.color == piece.color else attack).append(edge)
-    return {"attack": attack, "defend": defend}
 
 
 def material_balance(board: chess.Board, color: chess.Color) -> int:

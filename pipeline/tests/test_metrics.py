@@ -50,11 +50,12 @@ def test_classify_thresholds():
     assert metrics.classify(30) == "blunder"
 
 
-def test_findability_shown_on_gap_or_spotlight():
-    calm = move_spread([60, 55, 54, 53, 52])
-    assert not metrics.show_findability(spotlight_label(calm), calm)
-    gap = move_spread([60, 45, 44, 43, 42])
-    assert metrics.show_findability(spotlight_label(gap), gap)
+def test_good_moves():
+    # Level: every move within the hold margin works.
+    assert sorted(metrics.good_moves({"a": 60, "b": 55, "c": 45})) == ["a", "b"]
+    # Winning: every move that keeps the win works, even 11 points below the best.
+    assert sorted(metrics.good_moves({"a": 85, "b": 74, "c": 60})) == ["a", "b"]
+    assert metrics.good_moves({}) == []
 
 
 def test_placeholder_risk_monotonic():

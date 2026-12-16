@@ -1,6 +1,6 @@
 import { OVERLAYS, type OverlayKey } from "../theme";
 
-/** Overlay on/off chips (HANDOFF 9.2). `hidden` removes chips that don't apply (e.g. pressure on mobile). */
+/** Overlay on/off chips (HANDOFF 9.2). `hidden` removes chips that do not apply to a game. */
 export function OverlayToggles({
   on,
   onToggle,

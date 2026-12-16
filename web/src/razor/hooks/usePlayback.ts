@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { SPOTLIGHT_LABELS, theme } from "../theme";
+import { theme } from "../theme";
 import type { GameAnalysis } from "../types/gameAnalysis";
 
 /**
@@ -29,7 +29,7 @@ export interface Playback {
 
 export function usePlayback(
   analysis: GameAnalysis,
-  opts: { initial?: number; autoplay?: boolean; spotlightOn: boolean },
+  opts: { initial?: number; autoplay?: boolean; holdAt: (index: number) => boolean },
 ): Playback {
   const last = analysis.plies.length;
   const clamp = useCallback((i: number) => Math.max(0, Math.min(last, i)), [last]);
@@ -65,15 +65,14 @@ export function usePlayback(
       setPlaying(false);
       return;
     }
-    const ply = analysis.plies[index];
     let dwell = theme.playback.baseMs / speed;
     if (analysis.turning_points.includes(index)) dwell += theme.playback.turningPointExtraMs / speed;
-    if (opts.spotlightOn && ply.label && SPOTLIGHT_LABELS.includes(ply.label)) {
+    if (opts.holdAt(index)) {
       dwell += theme.motion.spotlightHoldMs; // fixed hold, not scaled: it is reading time
     }
     const t = window.setTimeout(() => setIndexRaw((i) => clamp(i + 1)), dwell);
     return () => window.clearTimeout(t);
-  }, [playing, index, speed, last, analysis, opts.spotlightOn, clamp]);
+  }, [playing, index, speed, last, analysis, opts.holdAt, clamp]);
 
   return { index, last, playing, speed, setIndex, step, play, pause, toggle, setSpeed, nextTurningPoint };
 }
