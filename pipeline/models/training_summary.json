@@ -1,7 +1,7 @@
 [
   {
     "variant": "with_clock",
-    "best_iteration": 110,
+    "best_iteration": 130,
     "features": [
       "mover_rating",
       "rating_diff",
@@ -24,15 +24,15 @@
       "opponent_clock_fraction"
     ],
     "rows": {
-      "train": 17629,
-      "early_stop": 1953,
-      "val": 4193,
-      "test": 4200
+      "train": 27138,
+      "early_stop": 2891,
+      "val": 6317,
+      "test": 6605
     }
   },
   {
     "variant": "no_clock",
-    "best_iteration": 93,
+    "best_iteration": 159,
     "features": [
       "mover_rating",
       "rating_diff",
@@ -50,10 +50,10 @@
       "hanging_pieces_self"
     ],
     "rows": {
-      "train": 17629,
-      "early_stop": 1953,
-      "val": 4193,
-      "test": 4200
+      "train": 27138,
+      "early_stop": 2891,
+      "val": 6317,
+      "test": 6605
     }
   }
 ]

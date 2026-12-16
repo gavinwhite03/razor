@@ -125,6 +125,15 @@ DATASET_WORKERS = max(1, (os.cpu_count() or 2) - 2)
 EVAL_DISAGREE_FLAG = 30.0        # report positions where Lichess eval and ours differ by >= this win%
 
 # --- 6.3/6.4 Model -------------------------------------------------------------
+# Masters classical games (razor_pipeline.masters): Lichess broadcast database, OTB events.
+MASTERS_MIN_ELO = 2200          # both players, FIDE
+MASTERS_MAX_ELO = 2900          # above this is an engine event relayed as a broadcast, not humans
+MASTERS_MAX_CLOCK_OVER_BASE_S = 3600  # a clock above base + 1 h is a relay glitch (seen: 19-23 h)
+MASTERS_MIN_BASE_S = 2700       # first clock reading >= 45 min = classical
+MASTERS_DEFAULT_INC = 30        # FIDE's usual increment, used when the header cannot be read
+MASTERS_POSITIONS = 15000
+MASTERS_GAME_IDX_OFFSET = 10_000_000  # keeps masters game_idx apart from the Lichess sample's
+
 SPLIT_FRACTIONS = (0.70, 0.15, 0.15)   # train / validation (calibration) / test, grouped by game
 SPLIT_SEED = 7
 LGBM_PARAMS = {
@@ -144,7 +153,7 @@ LGBM_EARLY_STOP = 100
 CALIBRATION_BINS = 10
 SHAP_SAMPLE = 2000               # test rows explained for the beeswarm
 BEESWARM_POINTS = 300            # points per feature exported to the page
-HERO_RATING_CLAMP = 2400         # hero ratings clamped into the top training band (HANDOFF 6.5)
+HERO_RATING_CLAMP = 2900         # hero ratings clamp (HANDOFF 6.5); masters games put 2700-2800s in training
 DEFAULT_RATING = 1500           # used for the model when a PGN has no rating header
 TENSION_BANDS = (0, 10, 20, 30, 40, 50, 60, 70, 80, 100)   # tension = risk x 100; bins for the validation chart
 TENSION_MIN_BIN = 30            # bins with fewer test positions are left out of the chart

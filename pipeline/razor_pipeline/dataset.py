@@ -8,6 +8,11 @@ so an interrupted run picks up where it stopped.
 
     python -m razor_pipeline.dataset --positions 15000          # pilot
     python -m razor_pipeline.dataset                            # full (TRAIN_POSITIONS)
+    python -m razor_pipeline.dataset --masters                  # masters classical (MASTERS_POSITIONS)
+
+Masters games (razor_pipeline.masters) go through the same two steps into their own files,
+data/masters_positions.parquet and data/features_masters/, so either set can be rebuilt alone.
+load_features() returns both, with a "source" column ("lichess" or "masters").
 """
 
 from __future__ import annotations
@@ -32,6 +37,8 @@ from .winprob import mover_win, score_to_win
 
 POSITIONS_PATH = config.DATA_DIR / "positions.parquet"
 FEATURES_DIR = config.DATA_DIR / "features"
+MASTERS_POSITIONS_PATH = config.DATA_DIR / "masters_positions.parquet"
+MASTERS_FEATURES_DIR = config.DATA_DIR / "features_masters"
 
 
 # --- step 1: sample positions and labels ---------------------------------------------------------
@@ -93,8 +100,14 @@ def game_positions(game: chess.pgn.Game, game_idx: int) -> list[dict[str, Any]]:
     return out
 
 
-def sample_positions(pgn_path: Path, n_positions: int, seed: int = config.SPLIT_SEED) -> tuple[list[dict], dict]:
-    """Spread ``n_positions`` evenly over games, picking plies at random within each game."""
+def sample_positions(
+    pgn_path: Path, n_positions: int, seed: int = config.SPLIT_SEED, idx_offset: int = 0
+) -> tuple[list[dict], dict]:
+    """Spread ``n_positions`` evenly over games, picking plies at random within each game.
+
+    ``idx_offset`` is added to every game_idx, so two sources never share a game id (the
+    train/validation/test split groups rows by game_idx).
+    """
     rng = random.Random(seed)
     per_game: list[list[dict]] = []
     skipped = {"unparsable": 0, "no_candidates": 0}
@@ -106,7 +119,7 @@ def sample_positions(pgn_path: Path, n_positions: int, seed: int = config.SPLIT_
             if game.errors:
                 skipped["unparsable"] += 1
                 continue
-            cands = game_positions(game, len(per_game) + sum(skipped.values()))
+            cands = game_positions(game, idx_offset + len(per_game) + sum(skipped.values()))
             if cands:
                 per_game.append(cands)
             else:
@@ -161,16 +174,16 @@ def process_chunk(chunk_idx: int, rows: list[dict], out_dir: str) -> tuple[int, 
     return chunk_idx, len(out), time.time() - started
 
 
-def build_features(rows: list[dict], workers: int, chunk: int) -> None:
-    FEATURES_DIR.mkdir(parents=True, exist_ok=True)
+def build_features(rows: list[dict], workers: int, chunk: int, out_dir: Path = FEATURES_DIR) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
     chunks = [rows[i : i + chunk] for i in range(0, len(rows), chunk)]
-    todo = [i for i in range(len(chunks)) if not (FEATURES_DIR / f"chunk_{i:05d}.parquet").exists()]
+    todo = [i for i in range(len(chunks)) if not (out_dir / f"chunk_{i:05d}.parquet").exists()]
     print(f"{len(chunks)} chunks, {len(chunks) - len(todo)} already done, {len(todo)} to run on {workers} workers",
           file=sys.stderr)
     started = time.time()
     done = 0
     with ProcessPoolExecutor(max_workers=workers) as pool:
-        futs = [pool.submit(process_chunk, i, chunks[i], str(FEATURES_DIR)) for i in todo]
+        futs = [pool.submit(process_chunk, i, chunks[i], str(out_dir)) for i in todo]
         for fut in as_completed(futs):
             idx, n, secs = fut.result()
             done += 1
@@ -181,12 +194,16 @@ def build_features(rows: list[dict], workers: int, chunk: int) -> None:
 
 
 def load_features() -> Any:
+    """Every finished feature chunk, Lichess sample and masters, with a "source" column."""
     import pandas as pd
 
-    files = sorted(FEATURES_DIR.glob("chunk_*.parquet"))
-    if not files:
+    frames = []
+    for source, folder in (("lichess", FEATURES_DIR), ("masters", MASTERS_FEATURES_DIR)):
+        for f in sorted(folder.glob("chunk_*.parquet")):
+            frames.append(pd.read_parquet(f).assign(source=source))
+    if not frames:
         raise FileNotFoundError(f"no feature chunks in {FEATURES_DIR}; run razor_pipeline.dataset first")
-    return pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
+    return pd.concat(frames, ignore_index=True)
 
 
 def main() -> None:
@@ -197,17 +214,35 @@ def main() -> None:
     ap.add_argument("--positions", type=int, default=config.TRAIN_POSITIONS)
     ap.add_argument("--workers", type=int, default=config.DATASET_WORKERS)
     ap.add_argument("--chunk", type=int, default=config.DATASET_CHUNK)
+    ap.add_argument("--masters", action="store_true", help="masters classical games (razor_pipeline.masters)")
     args = ap.parse_args()
 
-    if POSITIONS_PATH.exists():
-        rows = pd.read_parquet(POSITIONS_PATH).to_dict("records")
-        print(f"reusing {POSITIONS_PATH.name}: {len(rows)} positions (delete it to resample)", file=sys.stderr)
+    if args.masters:
+        from .masters import GAMES_PATH
+
+        pgn, positions_path, out_dir, offset = (
+            GAMES_PATH, MASTERS_POSITIONS_PATH, MASTERS_FEATURES_DIR, config.MASTERS_GAME_IDX_OFFSET
+        )
+        n = args.positions if args.positions != config.TRAIN_POSITIONS else config.MASTERS_POSITIONS
     else:
-        rows, info = sample_positions(config.DATA_DIR / f"games_{args.month}.pgn", args.positions)
-        pd.DataFrame(rows).to_parquet(POSITIONS_PATH, index=False)
-        POSITIONS_PATH.with_suffix(".json").write_text(json.dumps(info, indent=2), encoding="utf-8")
+        pgn, positions_path, out_dir, offset = (
+            config.DATA_DIR / f"games_{args.month}.pgn", POSITIONS_PATH, FEATURES_DIR, 0
+        )
+        n = args.positions
+
+    if positions_path.exists():
+        rows = pd.read_parquet(positions_path).to_dict("records")
+        print(f"reusing {positions_path.name}: {len(rows)} positions (delete it to resample)", file=sys.stderr)
+    else:
+        rows, info = sample_positions(pgn, n, idx_offset=offset)
+        if args.masters:
+            from .masters import drop_bad_clocks
+
+            rows, info["dropped_bad_clock"] = drop_bad_clocks(rows)
+        pd.DataFrame(rows).to_parquet(positions_path, index=False)
+        positions_path.with_suffix(".json").write_text(json.dumps(info, indent=2), encoding="utf-8")
         print(json.dumps(info, indent=2), file=sys.stderr)
-    build_features(rows, args.workers, args.chunk)
+    build_features(rows, args.workers, args.chunk, out_dir)
 
 
 if __name__ == "__main__":

@@ -113,6 +113,19 @@ def anomalies(df) -> dict[str, Any]:
     }
 
 
+def _by_source(preds) -> list[dict[str, Any]]:
+    """Test metrics per data source. Masters rows rarely blunder, so pooled scores flatter the model."""
+    is_masters = preds["game_idx"] >= config.MASTERS_GAME_IDX_OFFSET
+    out = []
+    for source, g in preds.groupby(is_masters.map({False: "lichess", True: "masters"})):
+        y = g["y"].to_numpy()
+        if y.min() == y.max():
+            continue  # one class only: ROC-AUC is undefined
+        out.append({"source": source, "n": int(len(g)), "blunders": int(y.sum()),
+                    "metrics": {name: scores(y, g[col].to_numpy()) for col, name in PRED_COLUMNS.items()}})
+    return out
+
+
 def evaluate() -> dict[str, Any]:
     import pandas as pd
 
@@ -125,6 +138,11 @@ def evaluate() -> dict[str, Any]:
             "positions": int(len(df)),
             "games": int(df.game_idx.nunique()),
             "blunder_rate": round(float(df[LABEL].mean()), 4),
+            "max_rating": int(df["mover_rating"].max()),
+            "max_rating_masters": int(df.loc[df.source == "masters", "mover_rating"].max())
+            if (df.source == "masters").any() else None,
+            "by_source": df.groupby("source")[LABEL].agg(["size", "mean"]).round(4)
+            .rename(columns={"size": "n", "mean": "blunder_rate"}).reset_index().to_dict("records"),
             "by_speed": df.groupby("speed")[LABEL].agg(["size", "mean"]).round(4)
             .rename(columns={"size": "n", "mean": "blunder_rate"}).reset_index().to_dict("records"),
             "by_band": df.groupby("band")[LABEL].agg(["size", "mean"]).round(4)
@@ -148,6 +166,7 @@ def evaluate() -> dict[str, Any]:
             "calibration": calibration_curve(y, preds["model"].to_numpy()),
             "tension_validation": tension_validation(y, preds["model"].to_numpy()),
             "shap": shap_summary(test, variant),
+            "by_source": _by_source(preds),
         }
     return report
 
@@ -167,6 +186,12 @@ def acceptance(report: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+_SOURCE_NAMES = {
+    "lichess": "Lichess {month} (blitz/rapid/classical, stratified by rating band)",
+    "masters": "Masters: Lichess broadcasts, OTB classical, both players 2200+ (CC BY-SA 4.0)",
+}
+
+
 def write_markdown(report: dict[str, Any], checks: dict[str, Any]) -> str:
     d = report["data"]
     lines = [
@@ -174,8 +199,13 @@ def write_markdown(report: dict[str, Any], checks: dict[str, Any]) -> str:
         "",
         f"Generated {report['generated']} by `python -m razor_pipeline.evaluate`. Label: {report['label']}.",
         "",
-        f"Data: Lichess {d['month']}, {d['positions']:,} positions from {d['games']:,} games "
-        f"(blitz/rapid/classical, stratified by rating band). Blunder rate {d['blunder_rate']:.1%}.",
+        f"Data: {d['positions']:,} positions from {d['games']:,} games. Blunder rate {d['blunder_rate']:.1%}.",
+        "",
+        "| Source | Positions | Blunder rate |",
+        "|---|---|---|",
+        *[f"| {_SOURCE_NAMES[s['source']].format(month=d['month'])} | {s['n']:,} | {s['blunder_rate']:.1%} |"
+          for s in d["by_source"]],
+        "",
         "Splits are grouped by game (70/15/15); calibration is isotonic on the validation split.",
         "",
     ]
@@ -186,6 +216,13 @@ def write_markdown(report: dict[str, Any], checks: dict[str, Any]) -> str:
             lines.append(
                 f"| {name} | {s['roc_auc']:.3f} | {s['pr_auc']:.3f} | {s['log_loss']:.4f} | {s['brier']:.4f} |"
             )
+        if len(r["by_source"]) > 1:
+            lines += ["", "By source (pooled scores are flattered by the near-blunder-free masters rows):", "",
+                      "| Source | Positions | Blunders | Model ROC-AUC | Model log loss "
+                      "| Rating + clock log loss |", "|---|---|---|---|---|---|"]
+            lines += [f"| {b['source']} | {b['n']:,} | {b['blunders']} | {b['metrics']['Razor model']['roc_auc']:.3f} "
+                      f"| {b['metrics']['Razor model']['log_loss']:.4f} "
+                      f"| {b['metrics']['Rating + clock']['log_loss']:.4f} |" for b in r["by_source"]]
         c = checks[v]
         top = ", ".join(f"`{i['feature']}`" for i in r["shap"]["importance"][:5])
         lines += ["", f"- Beats sharpness-only on log loss: **{'yes' if c['beats_sharpness'] else 'NO'}**; "
@@ -219,9 +256,24 @@ def write_markdown(report: dict[str, Any], checks: dict[str, Any]) -> str:
             + (f"; cells below the {info['quota_per_cell']}-game quota: "
                + ", ".join(f"{c} ({n})" for c, n in short.items()) + "." if short else ".")
         )
+    from .masters import GAMES_PATH
+
+    masters_info = GAMES_PATH.with_suffix(".json")
+    if masters_info.exists():
+        info = json.loads(masters_info.read_text(encoding="utf-8"))
+        inc = info.get("increment_source", {})
+        lines.append(
+            f"- Masters ingest read {info['games_read']:,} broadcast games and kept {info['games_kept']:,}; "
+            "classical was decided from the first clock reading because broadcast TimeControl headers are "
+            f"inconsistent. Increments came from the header for {inc.get('header', 0):,} games, were estimated "
+            f"from the clocks for {inc.get('clocks', 0):,} (94.7% agreement where both exist) and defaulted to "
+            f"{config.MASTERS_DEFAULT_INC} s for {inc.get('default', 0):,}."
+        )
     lines += [
-        "- Hero game: Kasparov and Topalov (1999, classical, over the board) are outside this distribution. "
-        f"Ratings are clamped to {config.HERO_RATING_CLAMP}, so the hero's risk numbers are illustrative.",
+        "- Hero game: Kasparov and Topalov (1999, classical, over the board). Training now includes masters "
+        f"classical games (players up to {d['max_rating_masters']}) and ratings are clamped to "
+        f"{config.HERO_RATING_CLAMP}, so "
+        "their real ratings are used. The 1999 game still predates the training data by decades.",
         "",
     ]
     return "\n".join(lines)
