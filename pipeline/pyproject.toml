@@ -10,12 +10,13 @@ requires-python = ">=3.10,<3.13"   # Maia-2 supports 3.10-3.12
 dependencies = [
   "chess>=1.10",          # python-chess (GPL-3)
   "jsonschema>=4.20",
+  "lightgbm>=4.3",        # blunder-risk inference (MIT); the committed models need it at runtime
   "numpy>=1.26",
 ]
 
 [project.optional-dependencies]
 engine = ["maia2"]                                   # Maia-2 (MIT); Stockfish binary installed separately
-ml = ["pandas>=2.1", "pyarrow>=15", "scikit-learn>=1.4", "lightgbm>=4.3", "shap>=0.45", "zstandard>=0.22"]
+ml = ["pandas>=2.1", "pyarrow>=15", "scikit-learn>=1.4", "shap>=0.45", "zstandard>=0.22"]
 dev = ["pytest>=8", "ruff>=0.5"]
 
 [tool.setuptools.packages.find]

@@ -98,7 +98,7 @@ def test_split_is_grouped_by_game():
 
 def test_risk_model_roundtrip(tmp_path, monkeypatch):
     lgb = pytest.importorskip("lightgbm")
-    from sklearn.isotonic import IsotonicRegression
+    IsotonicRegression = pytest.importorskip("sklearn.isotonic").IsotonicRegression  # training extra (ml)
 
     from razor_pipeline import risk_model
 
