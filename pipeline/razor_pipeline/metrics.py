@@ -43,6 +43,21 @@ def move_spread(afters: Sequence[float]) -> MoveSpread:
     )
 
 
+def is_only_move(s: MoveSpread) -> bool:
+    """Exactly one move must be found here (used by the forced line).
+
+    A side that is winning (best >= WIN_THRESHOLD) needs only to STAY winning, so the test is
+    "exactly one move keeps the win": a move that drops 85% to 74% fails the hold margin but
+    still wins, and is no blunder. Otherwise the test is "exactly one move holds".
+    A single legal move is never an only-move: there is nothing to find.
+    """
+    if s.n <= 1:
+        return False
+    if s.best >= config.WIN_THRESHOLD:
+        return s.winning_count == 1
+    return s.holds_count == 1
+
+
 def sharpness(holds_count: int, n: int) -> float:
     """100 when one move holds, 0 when every move holds (HANDOFF 5.4)."""
     if n <= 1:

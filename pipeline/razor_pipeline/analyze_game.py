@@ -145,7 +145,7 @@ def engine_position(
 def _line_node(
     eng: Engine, board: chess.Board, settings: Settings, cache_dir: Path | None, memo: dict[str, Any]
 ) -> dict[str, Any]:
-    """One position on a forced line: {"n": legal moves, "holds": holds_count, "best": uci|None}.
+    """One position on a forced line: {"n": legal moves, "only": is it an only-move, "best": uci|None}.
 
     Memoised for the game (lines from neighbouring positions overlap) and cached on disk.
     """
@@ -154,14 +154,21 @@ def _line_node(
         return memo[fen]
     path = None
     if cache_dir is not None:
-        key = f"line|{fen}|{settings.key()}|{eng.version}|{config.PRESCREEN_MARGIN}|{config.HOLD_MARGIN}"
+        key = (
+            f"line3|{fen}|{settings.key()}|{eng.version}|{config.PRESCREEN_MARGIN}"
+            f"|{config.HOLD_MARGIN}|{config.WIN_THRESHOLD}"
+        )
         path = cache_dir / f"{hashlib.sha1(key.encode()).hexdigest()}.json"
         if path.exists():
             memo[fen] = json.loads(path.read_text(encoding="utf-8"))
             return memo[fen]
     sweep = eng.analyse_all_moves(board, settings.sweep, settings.prescreen)
     spread = metrics.move_spread(list(sweep.values()))
-    node = {"n": spread.n, "holds": spread.holds_count, "best": max(sweep, key=sweep.get) if sweep else None}
+    node = {
+        "n": spread.n,
+        "only": bool(sweep) and metrics.is_only_move(spread),
+        "best": max(sweep, key=sweep.get) if sweep else None,
+    }
     if path is not None:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(node), encoding="utf-8")
@@ -179,12 +186,14 @@ def forced_line(
 ) -> dict[str, Any]:
     """How long a line of only-moves the side to move must find from here.
 
-    Call only when exactly one move holds in ``board`` (its best move is ``first_best``). Walks
-    the engine's line: the mover plays the only move, the opponent plays its best reply, and at
-    the mover's next turn we check again. ``length`` counts the mover's only-moves in a row; a
+    Call only when ``board`` is an only-move position (metrics.is_only_move; its best move is
+    ``first_best``). Walks the engine's line: the mover plays the only move, the opponent plays its
+    best reply, and at the mover's next turn we check again. For a side that is winning, an
+    only-move is the single move that keeps it winning, so routine conversion does not count.
+    ``length`` counts the mover's only-moves in a row; a
     move with no alternative (one legal move) is played through without counting or stopping,
-    since nothing has to be found there. The walk stops when the mover has a choice of moves that
-    hold, the game ends, or FORCED_LINE_MAX is reached. ``san`` is the line up to and including
+    since nothing has to be found there. The walk stops when the mover has a choice of moves, the
+    game ends, or FORCED_LINE_MAX is reached. ``san`` is the line up to and including
     the last only-move (opponent replies included), for display.
     """
     b = board.copy(stack=False)
@@ -210,7 +219,7 @@ def forced_line(
         if b.is_game_over():
             break
         node = _line_node(eng, b, settings, cache_dir, memo)
-        move_uci = node["best"] if node["n"] == 1 or node["holds"] == 1 else None
+        move_uci = node["best"] if node["n"] == 1 or node["only"] else None
     return {"length": length, "san": sans[:keep]}
 
 
@@ -282,7 +291,7 @@ def analyze_game(
 
         line = (
             forced_line(eng, board, best_uci, settings, cache_dir, line_memo)
-            if spread.holds_count == 1 and spread.n > 1
+            if metrics.is_only_move(spread)
             else {"length": 0, "san": []}
         )
 

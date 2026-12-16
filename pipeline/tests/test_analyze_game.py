@@ -65,10 +65,10 @@ def test_forced_line_counts_consecutive_only_moves(monkeypatch):
     board = _fake_nodes(
         monkeypatch,
         {
-            "e2e4": {"n": 20, "holds": 5, "best": "e7e5"},  # opponent reply
-            "e2e4 e7e5": {"n": 29, "holds": 1, "best": "g1f3"},  # only move again
-            "e2e4 e7e5 g1f3": {"n": 27, "holds": 4, "best": "b8c6"},
-            "e2e4 e7e5 g1f3 b8c6": {"n": 27, "holds": 3, "best": "f1b5"},  # a choice: line ends
+            "e2e4": {"n": 20, "only": False, "best": "e7e5"},  # opponent reply
+            "e2e4 e7e5": {"n": 29, "only": True, "best": "g1f3"},  # only move again
+            "e2e4 e7e5 g1f3": {"n": 27, "only": False, "best": "b8c6"},
+            "e2e4 e7e5 g1f3 b8c6": {"n": 27, "only": False, "best": "f1b5"},  # a choice: line ends
         },
     )
     line = ag.forced_line(None, board, "e2e4", None, None, {})
@@ -79,5 +79,20 @@ def test_forced_line_is_capped(monkeypatch):
     from razor_pipeline import config
 
     monkeypatch.setattr(config, "FORCED_LINE_MAX", 1)
-    board = _fake_nodes(monkeypatch, {"e2e4": {"n": 20, "holds": 5, "best": "e7e5"}})
+    board = _fake_nodes(monkeypatch, {"e2e4": {"n": 20, "only": False, "best": "e7e5"}})
     assert ag.forced_line(None, board, "e2e4", None, None, {}) == {"length": 1, "san": ["e4"]}
+
+
+
+def test_only_move_rule_for_a_winning_side():
+    from razor_pipeline import metrics
+
+    # Losing or level: exactly one move within the hold margin.
+    assert metrics.is_only_move(metrics.move_spread([55, 30, 20]))
+    assert not metrics.is_only_move(metrics.move_spread([55, 50, 20]))
+    # Winning: 85 -> 74 fails the hold margin but still wins, so this is no only-move...
+    assert not metrics.is_only_move(metrics.move_spread([85, 74, 20]))
+    # ...while one move keeping the win, the rest throwing it away, is.
+    assert metrics.is_only_move(metrics.move_spread([85, 60, 20]))
+    # A single legal move has nothing to find.
+    assert not metrics.is_only_move(metrics.move_spread([40]))

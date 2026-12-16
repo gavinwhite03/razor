@@ -104,7 +104,7 @@ export interface Ply {
   classification: "best" | "good" | "inaccuracy" | "mistake" | "blunder";
   findability: Findability | null;
   /**
-   * Sharpness look-ahead. From a position where exactly one move holds, the engine's line is followed and the mover's consecutive only-moves are counted (moves with a single legal option are played through without counting). length 0 means one move does not hold alone here. san is the line up to the last only-move, opponent replies included.
+   * Sharpness look-ahead. From an only-move position, the engine's line is followed and the mover's consecutive only-moves are counted (moves with a single legal option are played through without counting). An only-move is the one move that holds; for a side that is winning (>= 70 win%), the one move that keeps it winning. length 0 means this is not an only-move position. san is the line up to the last only-move, opponent replies included.
    */
   forced_line: {
     length: number;
