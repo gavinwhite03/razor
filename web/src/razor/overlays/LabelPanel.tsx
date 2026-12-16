@@ -41,8 +41,9 @@ export function LabelPanel({
         <div className="razor-stats">
           <span className="razor-stat">
             <b>{sharpness != null ? Math.round(sharpness) : "–"}</b>
-            {/* The forced line behind a high value, e.g. "Sharpness · 5-move line". */}
-            <small>Sharpness{ply.forced_line.length > 1 ? ` · ${ply.forced_line.length}-move line` : ""}</small>
+            <small>Sharpness</small>
+            {/* The forced line behind a high value, on its own line so it never breaks mid-word. */}
+            {ply.forced_line.length > 1 && <small>{ply.forced_line.length}-move line</small>}
           </span>
           {showFindability && (
             <span className="razor-stat">
