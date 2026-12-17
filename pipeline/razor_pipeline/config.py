@@ -10,9 +10,9 @@ RAZOR_VERSION = "0.1.0"
 # --- Paths -------------------------------------------------------------------
 PIPELINE_DIR = Path(__file__).resolve().parent.parent
 REPO_DIR = PIPELINE_DIR.parent
-DATA_DIR = PIPELINE_DIR / "data"          # gitignored
-MODELS_DIR = PIPELINE_DIR / "models"
-# Overridable so a non-editable install (e.g. the API Docker image) can still find the schema.
+# The paths below are overridable so a non-editable install (the API Docker image) can find them.
+DATA_DIR = Path(os.environ.get("RAZOR_DATA_DIR", PIPELINE_DIR / "data"))        # gitignored
+MODELS_DIR = Path(os.environ.get("RAZOR_MODELS_DIR", PIPELINE_DIR / "models"))
 SCHEMA_PATH = Path(os.environ.get("RAZOR_SCHEMA", REPO_DIR / "schema" / "game_analysis.schema.json"))
 WEB_DATA_DIR = REPO_DIR / "web" / "public" / "data"
 HERO_PGN_PATH = Path(__file__).resolve().parent / "data_files" / "kasparov_topalov_1999.pgn"
@@ -45,6 +45,11 @@ HERO_DEPTH_SWEEP = 14
 API_DEPTH_SWEEP = 12
 API_TIME_SWEEP_S = 0.5
 API_TIME_BEST_S = 1.0
+# The API's time budgets are maximums: a depth cap lets easy positions finish early. On a 79-ply
+# blitz game, depth 16 moved win% by 0.8 on average (max 5.3) against the full 1 s search and cut
+# that stage from 79 s to ~50 s; depth 12 kept the same threat in 77/79 positions at a quarter the time.
+API_DEPTH_BEST = 16
+API_DEPTH_THREAT = 12
 # Two-stage sweep (deviation from the brief, for speed): score every move at a shallow depth,
 # then re-search at full sweep depth only moves within PRESCREEN_MARGIN win% of the best.
 # A full depth-14 MultiPV over ~40 moves took ~4.5 min per position on the dev laptop.
@@ -104,6 +109,20 @@ EXPLORER_DELAY_S = 0.25         # pause between explorer requests (be polite to 
 EXPLORER_TIMEOUT_S = 10.0
 
 # --- 6. Training data --------------------------------------------------------
+# --- Try-it API (HANDOFF section 7) -------------------------------------------
+LICHESS_EXPORT_URL = "https://lichess.org/game/export/{game_id}"
+LICHESS_EXPORT_TIMEOUT_S = 15.0
+API_MAX_PLIES = 160
+API_MAX_PGN_BYTES = 64_000
+# Concurrent analyses. Each gets its own Stockfish with the CPU threads split between them.
+API_MAX_RUNNING_JOBS = int(os.environ.get("RAZOR_MAX_RUNNING_JOBS", 1))
+API_MAX_QUEUED_JOBS = int(os.environ.get("RAZOR_MAX_QUEUED_JOBS", 20))
+API_RATE_LIMIT_JOBS = int(os.environ.get("RAZOR_RATE_LIMIT_JOBS", 10))   # new analyses per IP...
+API_RATE_LIMIT_WINDOW_S = 3600                                              # ...per this window
+API_JOB_TTL_S = 3600            # finished jobs are forgotten after this (results stay in the cache)
+API_RESULTS_DIR = Path(os.environ.get("RAZOR_RESULTS_DIR", DATA_DIR / "api_results"))
+API_EVAL_CHECK_WIN_PCT = 30.0   # cross-check: flag positions where Lichess %eval and ours differ by this
+
 LICHESS_MONTH = os.environ.get("RAZOR_LICHESS_MONTH", "2026-11")
 LICHESS_URL = "https://database.lichess.org/standard/lichess_db_standard_rated_{month}.pgn.zst"
 RATING_BANDS = (0, 1200, 1600, 2000, 2400, 10_000)   # <1200, 1200-1599, 1600-1999, 2000-2399, 2400+

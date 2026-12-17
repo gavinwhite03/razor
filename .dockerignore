@@ -1,0 +1,11 @@
+# Keep the build context small: the image needs schema/, pipeline/ (code + models) and api/ only.
+**/.venv
+**/__pycache__
+**/*.egg-info
+**/.pytest_cache
+**/.ruff_cache
+.git
+web
+pipeline/data
+pipeline/bin
+api/tests
