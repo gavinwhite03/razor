@@ -96,21 +96,66 @@ def track(moves: list[chess.Move], start: chess.Board | None = None) -> OpeningT
 
 
 # --- book exit from the masters explorer --------------------------------------------------------
-def _masters_count(board: chess.Board) -> int:
-    """Master games that reached this position (cached on disk; one HTTP request otherwise)."""
+def _masters_stats(board: chess.Board) -> dict[str, int]:
+    """Master games that reached this position, as {white, draws, black} wins (cached on disk; one
+    HTTP request otherwise). Older cache files hold only the total and are fetched again once."""
     cache = config.CACHE_DIR / "explorer"
     path = cache / (hashlib.sha1(board.epd().encode()).hexdigest() + ".json")
     if path.exists():
-        return json.loads(path.read_text(encoding="utf-8"))["games"]
+        cached = json.loads(path.read_text(encoding="utf-8"))
+        if {"white", "draws", "black"} <= cached.keys():
+            return {k: int(cached[k]) for k in ("white", "draws", "black")}
     query = urllib.parse.urlencode({"fen": board.fen(), "moves": 0, "topGames": 0})
     req = urllib.request.Request(f"{config.EXPLORER_URL}?{query}", headers={"User-Agent": "razor-pipeline/0.1"})
     with urllib.request.urlopen(req, timeout=config.EXPLORER_TIMEOUT_S) as resp:
         data = json.load(resp)
-    games = int(data["white"] + data["draws"] + data["black"])
+    stats = {k: int(data[k]) for k in ("white", "draws", "black")}
     cache.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"games": games}), encoding="utf-8")
+    path.write_text(json.dumps({"games": sum(stats.values()), **stats}), encoding="utf-8")
     time.sleep(config.EXPLORER_DELAY_S)
-    return games
+    return stats
+
+
+def _masters_count(board: chess.Board) -> int:
+    """Master games that reached this position."""
+    return sum(_masters_stats(board).values())
+
+
+def opening_stats(moves: list[chess.Move], by_position: list[Opening | None]) -> dict | None:
+    """How the game's final named opening fares at master level.
+
+    Taken at the position where the opening got its final name (the first position carrying it):
+    how many master games reached it, White win / draw / Black win percentages, and its share of
+    the master games from the position before (how often masters choose that move there).
+    None when the game has no named opening, or the explorer is unreachable.
+    """
+    final = by_position[-1] if by_position else None
+    if final is None:
+        return None
+    ply = next(i for i, o in enumerate(by_position) if o == final)
+    board = chess.Board()
+    for move in moves[: max(0, ply - 1)]:
+        board.push(move)
+    try:
+        before = _masters_stats(board) if ply > 0 else None
+        if ply > 0:
+            board.push(moves[ply - 1])
+        here = _masters_stats(board)
+    except (OSError, ValueError, KeyError):
+        return None  # network or format problem: no stats rather than a failed analysis
+    games = sum(here.values())
+    if games == 0:
+        return None
+    pct = lambda n: round(100 * n / games, 1)  # noqa: E731
+    prior = sum(before.values()) if before else 0
+    return {
+        "ply": ply,
+        "games": games,
+        "white": pct(here["white"]),
+        "draws": pct(here["draws"]),
+        "black": pct(here["black"]),
+        "share": round(100 * games / prior, 1) if prior else None,
+    }
 
 
 @dataclass(frozen=True)

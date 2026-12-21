@@ -59,6 +59,35 @@ export interface Meta {
     source: "masters" | "named_lines";
     master_games: number | null;
   };
+  /**
+   * How the game's named opening fares at master level (Lichess masters explorer), at the position where the opening got its final name. Optional: null or absent when the explorer was not used.
+   */
+  opening_stats?: {
+    /**
+     * Position index (plies played) where the opening got its final name.
+     */
+    ply: number;
+    /**
+     * Master games that reached that position.
+     */
+    games: number;
+    /**
+     * Percent of those games White won.
+     */
+    white: number;
+    /**
+     * Percent drawn.
+     */
+    draws: number;
+    /**
+     * Percent Black won.
+     */
+    black: number;
+    /**
+     * Percent of master games from the position before that chose this move (how popular the choice is); null at the start position.
+     */
+    share: number | null;
+  } | null;
 }
 export interface Player {
   name: string;

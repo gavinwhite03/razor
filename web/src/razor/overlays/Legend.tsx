@@ -38,6 +38,8 @@ export function Legend({ on }: { on: Record<OverlayKey, boolean> }) {
     // Shape key for squares: neutral ink so it reads for either colour.
     { key: "hole", swatch: square(c.muted, true), label: "Hole", show: on.targets },
     { key: "outpost", swatch: square(c.muted, false), label: "Outpost", show: on.targets },
+    { key: "passed", swatch: ring(c.passer), label: "Passed pawn", show: on.endgame },
+    { key: "sacrifice", swatch: ring(c.sacrifice), label: "Sacrifice", show: on.sacrifice },
     { key: "plan", swatch: fill(c.plan), label: "Plan played", show: on.opening },
   ];
 

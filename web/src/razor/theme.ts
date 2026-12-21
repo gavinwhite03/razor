@@ -41,6 +41,34 @@ export const theme = {
   // Eval bar beside the board (overlays/EvalBar.tsx). k and cpClamp mirror the pipeline's
   // config.WINPROB_K and CP_CLAMP so the win% stored per position converts back to the same score.
   evalBar: { k: 0.00368208, cpClamp: 1000, width: 26 },
+  // Major sacrifices (board/sacrifice.ts).
+  sacrifice: {
+    minLoss: 2, // material given, net, in points: 2 = the exchange (rook for a minor piece) or more
+    minWin: 35, // the sacrificing side's win% after the move must be at least this (not just losing)
+    settleCaptures: 4, // captures in a row that answer the move, counted before material is read
+  },
+  // Endgame read (board/endgame.ts). Material counts non-pawn pieces on the board, both sides
+  // (N/B 3, R 5, Q 9; a full set is 62).
+  endgame: {
+    endgameMaterial: 26, // at or below: an endgame (e.g. rook + minor piece each = 16)
+    transitionMaterial: 40, // between: heading for one, trades decide which
+    winningPct: 85, // win% at or above (or 100 minus it, for Black) counts as winning
+    tradeEdge: 2, // material lead (pawn units) before "trades help X" is worth saying
+    advancedToGo: 3, // a passed pawn this close to queening is flagged as dangerous
+    compensationPct: 45, // side up material but below this win%: the other side has compensation
+    settleCaptures: 4, // material is read after at most this many captures in a row (mid-exchange)
+  },
+  // Master-level opening stats (meta.opening_stats, Lichess masters explorer). The baseline is
+  // the explorer's start position, all master games: 2,997,412 games, White 32.0% / draws 44.9%
+  // / Black 23.1%, so White scores 54.4% (fetched December 2026).
+  openingStats: {
+    baselineWhiteScore: 54.4,
+    baselineDraws: 44.9,
+    scoreBand: 2, // within this many points of the baseline reads as "about average"
+    drawBand: 6, // draw rate this far above/below the baseline reads as drawish / decisive
+    rareShare: 10, // under this share of master games from the position before: a rare choice
+    mainShare: 40, // over this: the main choice
+  },
   // Opening guide (openings/): when it folds into a dropdown, and how long plans are tracked.
   openingGuide: {
     // Open while the opening is still the story: up to this position index (ply), or until the
@@ -99,6 +127,7 @@ export const theme = {
     // "Plan played" banner over the board (fits inside the autoplay hold at that position) and
     // rings rippling out from the move's square.
     // bannerMs is just under the hold there (playback.animationHoldMs).
+    sacrifice: { bannerMs: 4800, burstMs: 1100, ringStaggerMs: 260, rays: 10 },
     plan: { bannerMs: 4800, ringMs: 900, ringStaggerMs: 220, ringScale: 2.4, keyNudge: 24 },
   },
   motion: {
@@ -153,7 +182,9 @@ export interface Palette {
   // in White's camp (Black aims at them) and in Black's camp (White aims at them).
   targetWhite: string;
   targetBlack: string;
+  passer: string; // passed pawns: arrow to the queening square (a strength, not a weakness)
   plan: string; // "Plan played" banner over the board, and its rings
+  sacrifice: string; // major sacrifice: banner, burst on the square
   planText: string;
   alarm: string; // the ONE alarm colour: danger, threats, razor-sharp stretches on the track
   calm: string; // White's side of the win bar, defence edges, last move
@@ -184,7 +215,9 @@ export const palettes: Record<"light" | "dark", Palette> = {
     tileCardShadow: "#141414",
     targetWhite: "#B45309",
     targetBlack: "#7C3AED",
+    passer: "#15803D",
     plan: "#F4D35E",
+    sacrifice: "#E11D48",
     planText: "#141414",
     alarm: "#C8102E",
     calm: "#2E5E8C",
@@ -218,7 +251,9 @@ export const palettes: Record<"light" | "dark", Palette> = {
     targetWhite: "#FF9E3D",
     targetBlack: "#C38BFF",
     // Warm yellow sticker: the one thing on the board that is neither blue nor a target colour.
+    passer: "#5BE0A0", // mint green: apart from the blue board, both target colours and the yellow plan
     plan: "#FFD95A",
+    sacrifice: "#FF4D6D", // hot pink-red: apart from the danger wash's darker red
     planText: "#141414",
     alarm: "#F0384F", // brighter than the light-mode red so it reads on near-black
     calm: "#6EA2D6", // lighter blue for the same reason
@@ -230,7 +265,7 @@ export const palettes: Record<"light" | "dark", Palette> = {
  * Overlay toggles (HANDOFF 9.2). Clocks are automatic when present, so not a toggle. Targets is
  * a standing layer rather than a director story, so its chip stays visible in Broadcast mode.
  */
-export type OverlayKey = "broadcast" | "winBar" | "sharpness" | "spotlight" | "book" | "findability" | "danger" | "threat" | "targets" | "opening" | "evalBar";
+export type OverlayKey = "broadcast" | "winBar" | "sharpness" | "spotlight" | "book" | "findability" | "danger" | "threat" | "targets" | "opening" | "evalBar" | "endgame" | "sacrifice";
 
 /** Board overlays the broadcast director controls; their chips hide while Broadcast is on. */
 export const BOARD_OVERLAYS: OverlayKey[] = ["spotlight", "book", "danger", "threat"];
@@ -247,6 +282,8 @@ export const OVERLAYS: { key: OverlayKey; label: string; defaultOn: boolean }[] 
   { key: "threat", label: "Threat", defaultOn: true },
   { key: "targets", label: "Targets", defaultOn: true },
   { key: "opening", label: "Opening", defaultOn: true },
+  { key: "endgame", label: "Endgame", defaultOn: true },
+  { key: "sacrifice", label: "Sacrifices", defaultOn: true },
 ];
 
 export const SPOTLIGHT_LABELS = ["1 winning move", "1 move holds"];
