@@ -7,7 +7,8 @@ import { PillLabel } from "./PillLabel";
 
 /**
  * Threat arrow (HANDOFF 5.9): what the opponent would play if the side to move "passed".
- * One arrow, labelled "Threat". The arrow shape and label carry the meaning, not just colour.
+ * One arrow, labelled with the kind of threat ("Discovered attack", "Pin"...; board/threatKind.ts).
+ * Only threats a casual viewer would miss are drawn at all. The arrow shape and label carry the meaning, not just colour.
  *
  * Entrance ("strike", timings in theme.anim.threat, keyframes in razor.css):
  *   1. the shaft draws itself from the attacking piece towards the target;
@@ -17,7 +18,16 @@ import { PillLabel } from "./PillLabel";
  * The head is its own triangle rather than an SVG <marker>: a marker is tied to the line and
  * would sit at the tip from the first frame, before the shaft has been drawn.
  */
-export function ThreatArrow({ ply }: { ply: Ply }) {
+/** Where the "Threat" pill sits (the arrow's midpoint), so other board words can keep clear. */
+export function threatPill(ply: Ply | undefined | null, text = "Threat"): { x: number; y: number; text: string } | null {
+  if (!ply?.threat) return null;
+  const [from, to] = uciSquares(ply.threat.uci);
+  const a = squareCenter(from);
+  const b = squareCenter(to);
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, text };
+}
+
+export function ThreatArrow({ ply, label = "Threat" }: { ply: Ply; /** The kind of threat ("Pin", "Fork"...). */ label?: string }) {
   const c = useColors();
   if (!ply.threat) return null;
   const t = theme.anim.threat;
@@ -69,7 +79,7 @@ export function ThreatArrow({ ply }: { ply: Ply }) {
       <polygon className="razor-anim-pop" style={anim(t.headDelayMs, t.headMs)} points={head} fill={c.alarm} fillOpacity={0.85} />
       {/* 4. Label. */}
       <g className="razor-anim-fade" style={anim(t.pillDelayMs, t.pillMs)}>
-        <PillLabel x={mid.x} y={mid.y} text="Threat" anchor="middle" tone="alarm" />
+        <PillLabel x={mid.x} y={mid.y} text={label} anchor="middle" tone="alarm" />
       </g>
     </g>
   );

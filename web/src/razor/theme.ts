@@ -6,6 +6,17 @@ export const theme = {
   font: {
     serif: '"Newsreader", "Source Serif 4", Georgia, serif',
     sans: '"Inter", system-ui, -apple-system, "Segoe UI", sans-serif',
+    display: '"Bricolage Grotesque", "Inter", system-ui, sans-serif', // stat tiles: heavy, friendly
+  },
+  // Stat tiles (win probability, this position): chunky bordered cards with hard offset shadows,
+  // like printed stickers. Colours come from the palette (tile*), with the calm blue as the only
+  // accent; these are the shapes and timings.
+  tiles: {
+    border: 3, // px, every tile and card edge
+    radius: 16, // px, outer card; inner panels and tiles step down from it
+    shadow: 6, // px, hard shadow offset down and right (tiles use half)
+    numberStroke: 3, // px, ink outline round the big white numbers
+    countMs: 650, // numbers count from their old value (zero on first show) to the new one
   },
   board: {
     size: 560, // desktop board width in px (scales down on mobile via viewBox)
@@ -19,6 +30,32 @@ export const theme = {
     bookOutline: 2.5, // outline round the out-of-book move's squares (board units)
     bookRing: 2, // ripple ring stroke (board units)
     spotlightOutline: 2.5, // outline round the spotlight's squares (board units)
+    targetInset: 5, // weak-square outline sits this far inside the square (board units)
+    targetOutline: 2.5, // weak-square outline and pawn crosshair stroke (board units)
+    targetDash: "6 5", // a plain hole is dashed; an outpost (enemy pawn guards it) is solid
+    targetHoleFill: 0.12, // fill opacity of a plain hole
+    targetOutpostFill: 0.28, // fill opacity of an outpost
+    targetRing: 0.43, // pawn crosshair ring radius (fraction of a square)
+    targetTick: 0.12, // crosshair tick length outside the ring (fraction of a square)
+  },
+  // Eval bar beside the board (overlays/EvalBar.tsx). k and cpClamp mirror the pipeline's
+  // config.WINPROB_K and CP_CLAMP so the win% stored per position converts back to the same score.
+  evalBar: { k: 0.00368208, cpClamp: 1000, width: 26 },
+  // Opening guide (openings/): when it folds into a dropdown, and how long plans are tracked.
+  openingGuide: {
+    // Open while the opening is still the story: up to this position index (ply), or until the
+    // game leaves book, whichever is later. After that it collapses so the weaknesses lead.
+    collapseAfterPly: 20,
+    detectUntilPly: 60, // an opening plan carried out after move 30 is no longer "the plan"
+  },
+  // Targets overlay (board/targets.ts): positional weaknesses read from the pawn structure.
+  targets: {
+    // Ranks counted from the owner's back rank (0 = 1st). Holes count on the owner's 3rd-5th:
+    // deeper in the camp they rarely matter, further up they are the opponent's territory.
+    holeRelRanks: [2, 4] as const,
+    holeFiles: [1, 6] as const, // b-g: holes on the rim are rarely worth a piece
+    knightReach: 2, // a hole counts if an enemy knight can land on it within this many moves
+    maxNotes: 3, // written notes below the board; any further weaknesses are listed by name only
   },
   sharpness: {
     high: 70, // track value >= this is drawn in the alarm colour (razor-sharp stretches)
@@ -34,6 +71,11 @@ export const theme = {
     turningPointExtraMs: 1400, // extra dwell at turning points ("slowed at turning points")
     speeds: [0.5, 1, 2] as const,
     pageJump: 10, // PageUp / PageDown on the track
+    // Board animations play one at a time (RazorPlayer `phases`). With several on one move,
+    // each gets phaseMs before the next takes over, and the last gets animationHoldMs; autoplay
+    // waits for the whole sequence, at any speed.
+    animationHoldMs: 5000,
+    phaseMs: 3000,
   },
   // Broadcast director (director.ts): one board story per position.
   broadcast: {
@@ -50,11 +92,18 @@ export const theme = {
     threat: { drawMs: 380, headDelayMs: 330, headMs: 220, pulseDelayMs: 380, pulseMs: 600, pulseScale: 1.9, pillDelayMs: 300, pillMs: 300 },
     danger: { pulseMs: 700, pulseScale: 3.2, ringStepMs: 90, washMs: 360 },
     hanging: { popMs: 300, traceDelayMs: 160, traceMs: 360, staggerMs: 140 },
+    // Targets: the mark flashes in, holds and fades (flashMs in all), and its written note rises
+    // in below the board at noteDelayMs, as the mark starts to fade: the board hands over to text.
+    // flashMs: mark + its word pill on the board; the note below rises in as they fade.
+    targets: { flashMs: 3000, staggerMs: 150, noteDelayMs: 2000, noteMs: 420 },
+    // "Plan played" banner over the board (fits inside the autoplay hold at that position) and
+    // rings rippling out from the move's square.
+    // bannerMs is just under the hold there (playback.animationHoldMs).
+    plan: { bannerMs: 4800, ringMs: 900, ringStaggerMs: 220, ringScale: 2.4, keyNudge: 24 },
   },
   motion: {
     durationMs: 300, // 250-400ms ease-out, nothing bouncy
     easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-    spotlightHoldMs: 1200,
     spotlightDimOpacity: 0.35, // board brightness outside the spotlight
   },
   clock: {
@@ -92,6 +141,20 @@ export interface Palette {
   lastMove: string; // tint on the last move's squares
   boardPill: string; // in-board label pills ("1 move holds", "Threat" uses alarm)
   hanging: string; // deep red fill under hanging pieces
+  // Stat tiles. The accent tile is always `calm`; everything else is neutral.
+  tileCard: string; // outer card
+  tilePaper: string; // inner panel
+  tileFill: string; // neutral (non-accent) tile
+  tileText: string; // numbers and words on the tiles
+  tileBorder: string; // every outline, and the stroke round the big numbers
+  tileShadow: string; // hard shadow under tiles inside a card
+  tileCardShadow: string; // hard shadow under the cards themselves
+  // Targets overlay, one colour per camp (not an alarm, a plan): weak squares and target pawns
+  // in White's camp (Black aims at them) and in Black's camp (White aims at them).
+  targetWhite: string;
+  targetBlack: string;
+  plan: string; // "Plan played" banner over the board, and its rings
+  planText: string;
   alarm: string; // the ONE alarm colour: danger, threats, razor-sharp stretches on the track
   calm: string; // White's side of the win bar, defence edges, last move
   winBlack: string; // Black's side of the win bar
@@ -112,6 +175,17 @@ export const palettes: Record<"light" | "dark", Palette> = {
     lastMove: "#2E5E8C",
     boardPill: "#1B1B1B",
     hanging: "#8E0B20",
+    tileCard: "#F3EBDC",
+    tilePaper: "#FDF9F0",
+    tileFill: "#1B1B1B",
+    tileText: "#FFFFFF",
+    tileBorder: "#141414",
+    tileShadow: "#141414",
+    tileCardShadow: "#141414",
+    targetWhite: "#B45309",
+    targetBlack: "#7C3AED",
+    plan: "#F4D35E",
+    planText: "#141414",
     alarm: "#C8102E",
     calm: "#2E5E8C",
     winBlack: "#1B1B1B",
@@ -131,14 +205,32 @@ export const palettes: Record<"light" | "dark", Palette> = {
     lastMove: "#F4D35E", // warm tint: blue would vanish on a blue board
     boardPill: "#141414",
     hanging: "#A3122B",
+    // Dark stickers: black outlines read against the raised card colours, and the cards' own
+    // hard shadow is the calm blue, since a black shadow would vanish on the near-black page.
+    tileCard: "#1A1A1F",
+    tilePaper: "#222228",
+    tileFill: "#2C2C33",
+    tileText: "#FFFFFF",
+    tileBorder: "#000000",
+    tileShadow: "#000000",
+    tileCardShadow: "#6EA2D6",
+    // Orange and violet: both clear of the blue board, the alarm red, and each other.
+    targetWhite: "#FF9E3D",
+    targetBlack: "#C38BFF",
+    // Warm yellow sticker: the one thing on the board that is neither blue nor a target colour.
+    plan: "#FFD95A",
+    planText: "#141414",
     alarm: "#F0384F", // brighter than the light-mode red so it reads on near-black
     calm: "#6EA2D6", // lighter blue for the same reason
     winBlack: "#3A3A40",
   },
 };
 
-/** Overlay toggles (HANDOFF 9.2). Clocks are automatic when present, so not a toggle. */
-export type OverlayKey = "broadcast" | "winBar" | "sharpness" | "spotlight" | "book" | "findability" | "danger" | "threat";
+/**
+ * Overlay toggles (HANDOFF 9.2). Clocks are automatic when present, so not a toggle. Targets is
+ * a standing layer rather than a director story, so its chip stays visible in Broadcast mode.
+ */
+export type OverlayKey = "broadcast" | "winBar" | "sharpness" | "spotlight" | "book" | "findability" | "danger" | "threat" | "targets" | "opening" | "evalBar";
 
 /** Board overlays the broadcast director controls; their chips hide while Broadcast is on. */
 export const BOARD_OVERLAYS: OverlayKey[] = ["spotlight", "book", "danger", "threat"];
@@ -146,12 +238,15 @@ export const BOARD_OVERLAYS: OverlayKey[] = ["spotlight", "book", "danger", "thr
 export const OVERLAYS: { key: OverlayKey; label: string; defaultOn: boolean }[] = [
   { key: "broadcast", label: "Broadcast", defaultOn: true },
   { key: "winBar", label: "Win %", defaultOn: true },
+  { key: "evalBar", label: "Eval bar", defaultOn: true },
   { key: "sharpness", label: "Sharpness", defaultOn: true },
   { key: "spotlight", label: "Only move", defaultOn: true },
   { key: "book", label: "Out of book", defaultOn: true },
   { key: "findability", label: "Human odds", defaultOn: true },
   { key: "danger", label: "Danger", defaultOn: true },
   { key: "threat", label: "Threat", defaultOn: true },
+  { key: "targets", label: "Targets", defaultOn: true },
+  { key: "opening", label: "Opening", defaultOn: true },
 ];
 
 export const SPOTLIGHT_LABELS = ["1 winning move", "1 move holds"];

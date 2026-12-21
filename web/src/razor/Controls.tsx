@@ -2,14 +2,17 @@ import type { ReactNode } from "react";
 import type { Playback } from "./hooks/usePlayback";
 import { theme } from "./theme";
 
-/** Transport controls (HANDOFF 9.2): round icon buttons, each with an accessible name. */
+/**
+ * Transport controls (HANDOFF 9.2): sticker-style buttons like the stat tiles (razor-tiles),
+ * each with an accessible name. Play/pause is the blue accent button.
+ */
 export function Controls({ pb, hasTurningPoints }: { pb: Playback; hasTurningPoints: boolean }) {
   const go = (fn: () => void) => () => {
     pb.pause();
     fn();
   };
   return (
-    <div className="razor-controls">
+    <div className="razor-controls razor-tiles">
       <div className="razor-transport" role="group" aria-label="Playback">
         <IconButton label="Jump to start" hint="Home" disabled={pb.index === 0} onClick={go(() => pb.setIndex(0))}>
           <path d="M6 5v14M19 5l-9 7 9 7z" />
@@ -65,7 +68,7 @@ function IconButton({
       disabled={disabled}
       onClick={onClick}
     >
-      <svg viewBox="0 0 24 24" width={18} height={18} aria-hidden="true">
+      <svg viewBox="0 0 24 24" width={20} height={20} aria-hidden="true">
         <g fill="currentColor" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round">
           {children}
         </g>

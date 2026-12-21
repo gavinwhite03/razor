@@ -1,5 +1,6 @@
 import { parsePlacement } from "./board/fen";
 import { SPOTLIGHT_LABELS, theme } from "./theme";
+import { threatKind } from "./board/threatKind";
 import type { GameAnalysis, Ply } from "./types/gameAnalysis";
 
 /**
@@ -42,11 +43,12 @@ export function isSpotlight(ply: Ply, rating: Rating): boolean {
 }
 
 /** Every story this position qualifies for, in priority order. */
-export function candidates(ply: Ply, rating: Rating): Story[] {
+export function candidates(ply: Ply, rating: Rating, lastUci: string | null = null): Story[] {
   const b = theme.broadcast;
   const out: Story[] = [];
   if (isSpotlight(ply, rating)) out.push({ kind: "spotlight" });
-  if (ply.threat && ply.threat.gain >= b.threatMinGain) out.push({ kind: "threat" });
+  // Only threats a casual viewer would miss (board/threatKind.ts): obvious attacks are skipped.
+  if (ply.threat && ply.threat.gain >= b.threatMinGain && threatKind(ply.fen, ply.threat.uci, lastUci, ply.threat.san)) out.push({ kind: "threat" });
 
   const sum = (side: "w" | "b") => ply.danger[side].reduce((t, d) => t + d.v, 0);
   const worst: "w" | "b" = sum("w") >= sum("b") ? "w" : "b";
@@ -70,7 +72,8 @@ export function directGame(analysis: GameAnalysis, rating: Rating): (Story | nul
   let streakKind: StoryKind | null = null;
   let streak = 0;
   analysis.plies.forEach((ply, index) => {
-    const options = index === bookIndex ? [{ kind: "book" as const }, ...candidates(ply, rating)] : candidates(ply, rating);
+    const last = analysis.plies[index - 1]?.uci ?? null; // the move that led here
+    const options = index === bookIndex ? [{ kind: "book" as const }, ...candidates(ply, rating, last)] : candidates(ply, rating, last);
     let pick = options[0] ?? null;
     if (pick && pick.kind === streakKind && streak >= theme.broadcast.fatigue) {
       pick = options.find((o) => o.kind !== streakKind) ?? pick; // cut away if there is anything else

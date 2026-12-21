@@ -48,8 +48,7 @@ body {
   mask-image: linear-gradient(to bottom, #000 45%, transparent 82%);
 }
 .hero-bar { display: flex; justify-content: space-between; align-items: center; padding: 22px var(--gutter); }
-.hero-mark { font: 500 0.9375rem var(--sans); display: inline-flex; align-items: center; gap: 8px; }
-.hero-mark::after { content: ""; width: 12px; height: 12px; border: 2px solid currentColor; }
+.hero-mark { font: 600 0.9375rem var(--sans); display: inline-flex; align-items: center; gap: 8px; }
 .hero-title {
   font: 300 clamp(3.5rem, 10vw, 7.5rem)/0.92 var(--serif); letter-spacing: -0.02em;
   margin: clamp(56px, 12vw, 140px) 0 0; padding: 0 var(--gutter);
@@ -61,7 +60,7 @@ body {
   padding: 24px var(--gutter) clamp(32px, 5vw, 56px);
 }
 .hero-meta small { display: block; font-size: 0.8125rem; color: var(--muted); line-height: 1.4; }
-.hero-lede { font: 300 clamp(1.25rem, 2.4vw, 1.75rem)/1.25 var(--sans); max-width: 30ch; margin: 0 0 20px; }
+.hero-lede { font: 300 clamp(1.125rem, 2vw, 1.5rem)/1.35 var(--sans); max-width: 38ch; margin: 0 0 20px; }
 .pill {
   display: inline-flex; align-items: center; gap: 8px; padding: 12px 26px; border-radius: 999px;
   background: var(--ink); color: var(--bg); font: 500 0.875rem var(--sans); text-decoration: none;
