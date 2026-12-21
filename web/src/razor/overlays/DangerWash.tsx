@@ -4,14 +4,19 @@ import { useColors } from "../colors";
 import { theme } from "../theme";
 import type { Ply } from "../types/gameAnalysis";
 import { anim } from "./anim";
+import { PillLabel, pillWidth } from "./PillLabel";
 
 /**
  * Danger zones (HANDOFF 5.8): a soft red wash on king-zone squares, opacity proportional to
- * danger. (Hanging pieces used to get a deep-red square too; that was dropped as noise.)
+ * danger, with a pill in words: "Black king exposed" (summed danger >= broadcast.dangerMin) or
+ * "Pressure on Black's king" (>= dangerLabelMin; lighter washes get no words). The pill sits on
+ * the board-centre side of the king, so it does not cover the king or its zone's edge squares.
+ * (Hanging pieces used to get a deep-red square too; that was dropped as noise.)
  *
  * Entrances (timings in theme.anim, keyframes in razor.css):
  *   king danger - a red ring pulses out from the king, and the wash squares light up ring by
- *                 ring outward from it: delay = distance from the king (in king steps) x ringStepMs.
+ *                 ring outward from it: delay = distance from the king (in king steps) x ringStepMs;
+ *                 the pill drops in once the wash has spread (pulseMs).
  */
 export function DangerWash({
   ply,
@@ -66,6 +71,40 @@ export function DangerWash({
                 />
               );
             })}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/**
+ * The danger wash in words, drawn above the pieces (Board's dangerLabels layer) so no piece
+ * covers it: "Black king exposed" or "Pressure on Black's king" (see DangerWash).
+ */
+export function DangerLabels({ ply, sides = ["w", "b"] }: { ply: Ply; sides?: ("w" | "b")[] }) {
+  const td = theme.anim.danger;
+  const pieces = parsePlacement(ply.fen);
+  return (
+    <g aria-hidden="true">
+      {sides.map((side) => {
+        // Words only when the pressure is worth naming.
+        const total = ply.danger[side].reduce((t, d) => t + d.v, 0);
+        if (total < theme.broadcast.dangerLabelMin) return null;
+        const king = pieces.find((p) => p.piece === (side === "w" ? "K" : "k"));
+        if (!king) return null;
+        const k = squareXY(king.square);
+        const who = side === "w" ? "White" : "Black";
+        const text = total >= theme.broadcast.dangerMin ? `${who} king exposed` : `Pressure on ${who}'s king`;
+        // 1.5 squares from the king towards the board's middle, clamped inside the board.
+        const board = SQUARE * 8;
+        const cy = k.y + SQUARE / 2;
+        const y = Math.min(board - 18, Math.max(18, cy + (cy < board / 2 ? 1 : -1) * SQUARE * 1.5));
+        const half = pillWidth(text) / 2;
+        const x = Math.min(board - half - 4, Math.max(half + 4, k.x + SQUARE / 2));
+        return (
+          <g key={side} className="razor-anim-drop" style={anim(td.pulseMs, td.washMs)}>
+            <PillLabel x={x} y={y} text={text} anchor="middle" tone="alarm" />
           </g>
         );
       })}

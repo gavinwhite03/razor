@@ -108,6 +108,7 @@ export const theme = {
   broadcast: {
     threatMinGain: 25, // opponent win% gain that makes a threat worth the screen (data keeps >= 15)
     dangerMin: 0.75, // summed king-zone danger (0-1 per square) that makes a king "exposed"
+    dangerLabelMin: 0.4, // below this summed danger the wash gets no words (a light brush only)
     fatigue: 2, // after this many positions in a row of one story, cut to another if one qualifies
   },
   // Entrance animations for board overlays (keyframes in razor.css, "Entrance animations").

@@ -6,7 +6,7 @@ import { useKeyboard } from "./hooks/useKeyboard";
 import { useReducedMotion } from "./hooks/useMediaQuery";
 import { usePlayback } from "./hooks/usePlayback";
 import { BookExit } from "./overlays/BookExit";
-import { DangerWash } from "./overlays/DangerWash";
+import { DangerLabels, DangerWash } from "./overlays/DangerWash";
 import { LabelPanel } from "./overlays/LabelPanel";
 import { LastMove } from "./overlays/LastMove";
 import { OverlayToggles } from "./overlays/OverlayToggles";
@@ -223,6 +223,12 @@ export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaul
       : on.danger
         ? <DangerWash ply={ply} />
         : null;
+  // The wash in words, above the pieces; same sides and keying as the wash.
+  const dangerLabels = !ply || !dangerLayer
+    ? null
+    : on.broadcast
+      ? <DangerLabels key={k} ply={ply} sides={[story!.side!]} />
+      : <DangerLabels ply={ply} />;
   const targets = targetSeries ? { list: targetSeries.all[index], births: targetSeries.births[index] } : null;
 
   // Opening so far (it narrows as theory deepens), and whether the game has left book yet.
@@ -357,6 +363,7 @@ export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaul
             positionKey={index}
             layers={{
               danger: dangerLayer,
+              dangerLabels,
               lastMove: prev ? <LastMove uci={prev.uci} /> : null,
               targetSquares: freshTargets.length ? <TargetSquares targets={freshTargets} births={targets!.births} /> : null,
               targetPawns: freshTargets.length ? <TargetPawns targets={freshTargets} births={targets!.births} /> : null,
