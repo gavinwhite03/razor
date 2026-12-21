@@ -27,6 +27,28 @@ jobs:
         run: pytest
         working-directory: api
 
+  docker:
+    # Builds the API image (Stockfish, CPU torch, Maia-2 weights, models) and checks that it
+    # starts with everything loaded. Docker isn't needed locally for the rest of the project.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API image
+        run: docker build -f api/Dockerfile -t razor-api .
+      - name: Start and check /health
+        run: |
+          docker run -d --name razor -p 8000:8000 razor-api
+          for i in $(seq 1 60); do
+            if curl -sf localhost:8000/health > health.json; then break; fi
+            sleep 2
+          done
+          cat health.json
+          python3 -c "import json; h = json.load(open('health.json')); \
+            assert h['loaded']['maia'] is True, h; \
+            assert h['loaded']['risk_models'] == ['with_clock', 'no_clock'], h"
+      - if: failure()
+        run: docker logs razor || true
+
   web:
     runs-on: ubuntu-latest
     defaults:

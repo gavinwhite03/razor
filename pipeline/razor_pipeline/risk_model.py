@@ -14,7 +14,7 @@ import numpy as np
 
 from . import config
 
-MODELS_DIR = config.PIPELINE_DIR / "models"
+MODELS_DIR = config.MODELS_DIR
 
 
 def model_path(variant: str) -> Path:

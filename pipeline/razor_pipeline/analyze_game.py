@@ -102,9 +102,9 @@ HERO_SETTINGS = Settings(
     prescreen=Limit(depth=config.HERO_DEPTH_PRESCREEN),
 )
 API_SETTINGS = Settings(
-    best=Limit(time=config.API_TIME_BEST_S),
+    best=Limit(depth=config.API_DEPTH_BEST, time=config.API_TIME_BEST_S),
     sweep=Limit(depth=config.API_DEPTH_SWEEP, time=config.API_TIME_SWEEP_S),
-    threat=Limit(time=config.API_TIME_THREAT_S),
+    threat=Limit(depth=config.API_DEPTH_THREAT, time=config.API_TIME_THREAT_S),
     prescreen=Limit(depth=config.API_DEPTH_PRESCREEN),
 )
 
