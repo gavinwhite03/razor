@@ -36,36 +36,138 @@
 .razor-coord { font: 600 11px var(--r-sans); fill: var(--r-board-ink); opacity: 0.6; pointer-events: none; }
 
 /* ---- Players --------------------------------------------------------------------------- */
-.razor-players { gap: 0; padding-top: 8px; padding-bottom: 8px; }
-.razor-player { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
-.razor-player + .razor-player { border-top: 1px solid var(--r-hairline); }
-.razor-player-name { font: 400 1.25rem/1.2 var(--r-serif); flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.razor-player-rating { font: 500 0.75rem var(--r-sans); color: var(--r-muted); margin-left: 8px; letter-spacing: 0.04em; }
-.razor-to-move { font: 500 0.6875rem var(--r-sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--r-ink); }
-.razor-clock-text { font: 600 0.9375rem var(--r-sans); }
-.razor-dot { width: 12px; height: 12px; border: 1px solid var(--r-muted); flex: none; } /* square, like the eyebrow bullet */
+/* Player tiles (sticker style): the side to move is the blue accent tile (.is-accent). */
+.razor-players { gap: 12px; padding-right: var(--t-shadow); }
+.razor-player { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.razor-player-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.razor-player-name { font: 800 1.125rem/1.15 var(--r-display); letter-spacing: -0.01em; overflow-wrap: break-word; }
+.razor-player-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.razor-player-rating { font: 700 0.75rem var(--r-display); opacity: 0.7; }
+.razor-player.is-accent .razor-player-name, .razor-player.is-accent .razor-player-rating,
+.razor-player.is-accent .razor-clock-text, .razor-player.is-accent .razor-clock-ring { color: var(--t-ink); }
+.razor-player.is-accent .razor-player-rating { opacity: 0.8; }
+/* "To move" as a small ink sticker on the blue tile. */
+.razor-to-move {
+  font: 800 0.6875rem/1 var(--r-display); letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--r-calm); background: var(--t-ink); border-radius: 6px; padding: 5px 7px; white-space: nowrap;
+}
+.razor-clock-text { font: 800 1rem var(--r-display); font-variant-numeric: tabular-nums; }
+.razor-dot { width: 16px; height: 16px; border: 2px solid var(--t-ink); border-radius: 4px; flex: none; }
 .razor-dot-w { background: var(--r-piece-white); }
 .razor-dot-b { background: var(--r-piece-black); }
-.razor-player.is-to-move .razor-dot { outline: 2px solid var(--r-ink); outline-offset: 2px; }
-.razor-clock-ring { flex: none; }
+.razor-clock-ring { flex: none; color: var(--t-text); }
 
-/* ---- Big serif stats (win %, risk, find it) ------------------------------------------- */
-.razor-stat { display: flex; flex-direction: column; gap: 2px; }
-.razor-stat b { font: 300 2.5rem/1 var(--r-serif); letter-spacing: -0.02em; }
-.razor-stat small { font: 500 0.6875rem var(--r-sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--r-muted); }
-.razor-stat-white b { color: var(--r-calm); }
-.razor-stat-black { text-align: right; align-items: flex-end; }
+/* ---- Stat tiles (win probability, this position) --------------------------------------
+   Sticker style: an outer card and an inner panel, chunky outlines, hard offset shadows (no
+   blur), a heavy display face. Colours from the palette's tile* entries via --t-* (RazorPlayer);
+   the only accent is the calm blue (.is-accent). */
+.razor-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.razor-winbar { display: flex; flex-direction: column; gap: 10px; }
-.razor-winbar-nums { display: flex; justify-content: space-between; }
-.razor-winbar-track { height: 4px; background: var(--r-win-black); border-radius: 2px; overflow: hidden; }
-.razor-winbar-white { height: 100%; background: var(--r-calm); }
+.razor-tilecard {
+  background: var(--t-card); border: var(--t-border) solid var(--t-ink); border-radius: var(--t-radius);
+  box-shadow: var(--t-shadow) var(--t-shadow) 0 var(--t-card-shadow);
+  padding: 7px; margin-right: var(--t-shadow); /* room for the shadow inside the cell */
+}
+.razor-tilecard-inner {
+  background: var(--t-paper); border: var(--t-border) solid var(--t-ink); border-radius: calc(var(--t-radius) - 6px);
+  padding: 14px; display: flex; flex-direction: column; gap: 14px;
+  container-type: inline-size; /* the position tiles stack when the panel is narrow */
+}
+/* Frameless variant (frame={false}): the same header, tiles and type straight on the page,
+   without the outer card and inner panel. Container sizing still applies, from the group. */
+.razor-tilegroup { display: flex; flex-direction: column; gap: 14px; container-type: inline-size; padding-right: var(--t-shadow); }
+.razor-tilecard-head { display: flex; align-items: center; gap: 10px; }
+/* Sizes in cqi (1% of the inner panel's width) so the type fits however wide the side column is. */
+.razor-tilecard-head h3 { margin: 0; font: 800 clamp(1rem, 7.5cqi, 1.375rem)/1 var(--r-display); letter-spacing: -0.01em; color: var(--r-ink); }
+.razor-badge {
+  font: 800 0.875rem/1 var(--r-display); color: var(--t-ink); background: var(--r-calm);
+  border: var(--t-border) solid var(--t-ink); border-radius: 8px; padding: 5px 6px; box-shadow: 2px 2px 0 var(--t-ink);
+}
+
+.razor-tile {
+  background: var(--t-fill); color: var(--t-text); border: var(--t-border) solid var(--t-ink);
+  border-radius: calc(var(--t-radius) - 6px); box-shadow: calc(var(--t-shadow) / 2) calc(var(--t-shadow) / 2) 0 var(--t-tile-shadow);
+  padding: 10px 14px; min-width: 0;
+  transition: background-color var(--r-dur) var(--r-ease);
+}
+.razor-tile.is-accent { background: var(--r-calm); }
+.razor-tile-label { font: 700 0.8125rem/1.15 var(--r-display); }
+.razor-tile.is-accent .razor-tile-label, .razor-tile.is-accent small { color: var(--t-ink); } /* black on blue: white would be too faint */
+.razor-tile small { font: 600 0.75rem var(--r-display); opacity: 0.75; }
+.razor-tile.is-accent small { opacity: 1; }
+
+/* Big white numbers with an ink outline and a hard shadow, like the reference stickers.
+   paint-order puts the stroke under the fill, so the outline thickens outward only. */
+.razor-bignum {
+  font: 800 clamp(1.5rem, 13cqi, 2.75rem)/1 var(--r-display); letter-spacing: -0.02em; color: var(--t-text);
+  -webkit-text-stroke: var(--t-stroke) var(--t-ink); paint-order: stroke fill;
+  text-shadow: 3px 3px 0 var(--t-ink);
+}
+.razor-midnum { font: 800 1.625rem/1 var(--r-display); letter-spacing: -0.01em; }
+
+.razor-winbar { display: flex; flex-direction: column; gap: 14px; }
+.razor-win-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.razor-win-tile { display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 12px; }
+.razor-winbar-track {
+  height: 16px; background: var(--t-fill); border: var(--t-border) solid var(--t-ink); border-radius: 999px; overflow: hidden;
+  box-shadow: calc(var(--t-shadow) / 2) calc(var(--t-shadow) / 2) 0 var(--t-tile-shadow);
+}
+.razor-winbar-white { height: 100%; background: var(--r-calm); border-right: var(--t-border) solid var(--t-ink); }
 
 .razor-labels { display: flex; flex-direction: column; gap: 14px; }
-.razor-headline { margin: 0; font: 300 1.875rem/1.1 var(--r-serif); letter-spacing: -0.01em; }
-.razor-headline.is-spot { font-style: italic; }
-.razor-headline.is-spot::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 10px; vertical-align: middle; background: var(--r-alarm); }
-.razor-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.razor-pos-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 12px; }
+@container (max-width: 300px) { .razor-pos-grid { grid-template-columns: minmax(0, 1fr); } }
+.razor-tile-big { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 16px 10px; }
+.razor-pos-stats { display: flex; flex-direction: column; gap: 12px; }
+.razor-tile-stat { display: flex; align-items: center; gap: 12px; }
+.razor-tile-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.razor-tile-icon { width: 30px; height: 30px; flex: none; color: var(--t-ink); }
+.razor-icon-fill { fill: var(--r-calm); }
+.razor-tile.is-accent .razor-icon-fill { fill: var(--t-text); }
+
+/* Overlay chips as sticker buttons: dark when off, the blue accent when on. Pressing one
+   pushes it into its shadow (translate by the shadow offset, shadow shrinks to nothing), like
+   pressing a physical key; it springs back on release. */
+.razor-tiles .razor-chips { gap: 8px; }
+.razor .razor-tiles .razor-chip, .razor .razor-tiles .razor-pill, .razor .razor-tiles .razor-icon-btn {
+  font: 700 0.8125rem var(--r-display); color: var(--t-text); background: var(--t-fill);
+  border: var(--t-border) solid var(--t-ink); min-height: 34px; padding: 4px 11px;
+  box-shadow: calc(var(--t-shadow) / 2) calc(var(--t-shadow) / 2) 0 var(--t-tile-shadow);
+  transition: transform 90ms ease-out, box-shadow 90ms ease-out, background-color var(--r-dur) var(--r-ease);
+}
+:is(.razor-chip, .razor-pill, .razor-icon-btn):is(.razor .razor-tiles *):hover:not(:disabled) {
+  border-color: var(--t-ink); transform: translate(-1px, -1px);
+  box-shadow: calc(var(--t-shadow) / 2 + 1px) calc(var(--t-shadow) / 2 + 1px) 0 var(--t-tile-shadow);
+}
+:is(.razor-chip, .razor-pill, .razor-icon-btn):is(.razor .razor-tiles *):active:not(:disabled) {
+  transform: translate(calc(var(--t-shadow) / 2), calc(var(--t-shadow) / 2)); box-shadow: 0 0 0 var(--t-tile-shadow);
+}
+.razor .razor-tiles .razor-chip[aria-pressed="true"] { background: var(--r-calm); color: var(--t-ink); border-color: var(--t-ink); }
+.razor-reduced .razor-tiles :is(.razor-chip, .razor-pill, .razor-icon-btn) { transition: none; }
+
+/* Transport: rounded-square keys like the tiles; play/pause is the big blue one. */
+.razor .razor-tiles .razor-icon-btn { width: 42px; height: 42px; padding: 0; border-radius: 12px; }
+.razor .razor-tiles .razor-icon-btn.is-primary { width: 54px; height: 54px; border-radius: 14px; background: var(--r-calm); color: var(--t-ink); }
+.razor .razor-tiles .razor-icon-btn.is-primary:hover { opacity: 1; }
+.razor .razor-tiles .razor-pill { min-height: 42px; padding: 4px 16px; margin-left: 4px; }
+.razor-tiles .razor-transport { gap: 10px; }
+
+/* Rating toggle as a chunky segmented sticker. */
+.razor-tiles .razor-segmented {
+  border: var(--t-border) solid var(--t-ink); background: var(--t-fill); padding: 3px;
+  box-shadow: calc(var(--t-shadow) / 2) calc(var(--t-shadow) / 2) 0 var(--t-tile-shadow);
+}
+.razor-tiles .razor-segmented button { font: 700 0.8125rem var(--r-display); color: var(--t-text); }
+.razor-tiles .razor-segmented button[aria-pressed="true"] { background: var(--r-calm); color: var(--t-ink); }
+
+/* Targets notes below the board: a terse tag in notation, then the explanation. */
+.razor-notes { margin: 18px 0 0; display: flex; flex-direction: column; gap: 12px; max-width: var(--r-board); }
+.razor-note { display: grid; grid-template-columns: 7.5em 1fr; gap: 12px; align-items: baseline; margin: 0; }
+/* The tag is chess notation ("d6 backward"), so it is never uppercased; only the muted labels are. */
+.razor-note-tag { font: 600 0.8125rem var(--r-sans); color: var(--r-target); font-variant-numeric: tabular-nums; }
+.razor-note p { margin: 0; font-size: 0.875rem; line-height: 1.5; }
+.razor-note-opening p { color: var(--r-muted); }
+.razor-note-tag.is-muted { font: 500 0.6875rem var(--r-sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--r-muted); }
 
 /* ---- Buttons: pills, chips, segmented, round transport -------------------------------- */
 .razor button {
@@ -123,7 +225,7 @@
    transform-box: fill-box + transform-origin: center make scale() grow or shrink an SVG
    shape around its OWN centre. Without them SVG transforms pivot on the board's top-left
    corner, and a growing ring would slide away diagonally. */
-.razor-anim-ring-out, .razor-anim-ring-in, .razor-anim-pop {
+.razor-anim-ring-out, .razor-anim-ring-in, .razor-anim-pop, .razor-anim-flash {
   transform-box: fill-box;
   transform-origin: center;
 }
@@ -159,6 +261,16 @@
   to   { transform: scale(1); opacity: 1; }
 }
 
+/* Flash: in, hold, out (Targets). Ends invisible and holds that frame (fill-mode both), so a
+   mark that stays mounted from move to move does not reappear. */
+.razor-anim-flash { animation: razor-flash var(--dur) var(--r-ease) var(--delay) both; }
+@keyframes razor-flash {
+  0%   { transform: scale(0.6); opacity: 0; }
+  14%  { transform: scale(1); opacity: 1; }
+  62%  { opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
+}
+
 /* Plain fade with a delay (wash squares). Opacity on the element itself stays as set. */
 .razor-anim-fade { animation: razor-fade var(--dur) var(--r-ease) var(--delay) both; }
 
@@ -174,6 +286,8 @@
 /* Reduced motion: no keyframes. Rings are decoration only, so they stay hidden; everything
    else is shown in its final state. */
 .razor-reduced [class*="razor-anim-"], .razor-reduced .razor-book-tag { animation: none; }
+/* Without motion the board marks would stay up for good; the notes below carry the targets. */
+.razor-reduced .razor-anim-flash { opacity: 0; }
 .razor-reduced .razor-anim-ring-out, .razor-reduced .razor-anim-ring-in { opacity: 0; }
 
 /* ---- Mobile: one column, in reading order --------------------------------------------- */
@@ -183,16 +297,14 @@
   .razor-side { display: contents; }
   .razor-board-wrap { order: 2; padding: 14px 0; border-right: 0; }
   .razor-cell { padding: 14px 0; }
-  .razor-players { order: 1; flex-direction: row; gap: 16px; }
-  .razor-player + .razor-player { border-top: 0; }
-  .razor-player { flex: 1; min-width: 0; }
-  .razor-player-name { font-size: 1.0625rem; }
+  .razor-players { order: 1; flex-direction: row; gap: 12px; }
+  .razor-player { flex: 1; min-width: 0; padding: 10px 12px; }
+  .razor-player-name { font-size: 1rem; }
   .razor-to-move { display: none; } /* the outlined square still marks it; the aria-label says it */
   .razor-cell-win { order: 3; }
   .razor-cell-labels { order: 4; }
   .razor-timeline { order: 5; }
   .razor-cell-chips { order: 6; border-bottom: 0; }
-  .razor-stat b { font-size: 2rem; }
   .razor-move { font-size: 1.75rem; }
   .razor .razor-pill { margin-left: 0; }
 }

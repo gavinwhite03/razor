@@ -12,11 +12,15 @@ import { LastMove } from "./overlays/LastMove";
 import { OverlayToggles } from "./overlays/OverlayToggles";
 import { PlayerCard } from "./overlays/PlayerCard";
 import { Spotlight, SpotlightLabel } from "./overlays/Spotlight";
+import { TargetNotes } from "./overlays/TargetNotes";
+import { TargetPawns, TargetSquares } from "./overlays/TargetsLayer";
 import { ThreatArrow } from "./overlays/ThreatArrow";
+import { TileCard } from "./overlays/Tiles";
 import { WinBar } from "./overlays/WinBar";
 import { ColorContext } from "./colors";
 import { directGame, isSpotlight } from "./director";
 import { sharpnessSeries } from "./charts/sharpness";
+import { findTargets, targetKey } from "./board/targets";
 import { BOARD_OVERLAYS, OVERLAYS, palettes, theme, type OverlayKey } from "./theme";
 import type { GameAnalysis } from "./types/gameAnalysis";
 import "./razor.css";
@@ -98,6 +102,20 @@ export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaul
       : on.danger
         ? <DangerWash ply={ply} />
         : null;
+  // Targets (pure FEN geometry, independent of the broadcast director), for every position at
+  // once so each weakness knows the position it first appeared at: births[i] maps a weakness to
+  // where its current unbroken run began. The board flashes it only there (TargetsLayer).
+  const targetSeries = useMemo(() => {
+    if (!on.targets) return null;
+    const fens = [...plies.map((p) => p.fen), meta.final_fen];
+    const all = fens.map(findTargets);
+    const births: Map<string, number>[] = [];
+    all.forEach((ts, i) => {
+      births.push(new Map(ts.map((t) => [targetKey(t), births[i - 1]?.get(targetKey(t)) ?? i])));
+    });
+    return { all, births };
+  }, [on.targets, plies, meta.final_fen]);
+  const targets = targetSeries ? { list: targetSeries.all[index], births: targetSeries.births[index] } : null;
   const showThreat = !!ply && (on.broadcast ? story?.kind === "threat" : on.threat && !spotlight);
 
   // Opening so far (it narrows as theory deepens), and whether the game has left book yet.
@@ -114,6 +132,7 @@ export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaul
     "--r-muted": c.muted,
     "--r-hairline": c.hairline,
     "--r-alarm": c.alarm,
+    "--r-target": c.target,
     "--r-calm": c.calm,
     "--r-surface": c.surface,
     "--r-win-black": c.winBlack,
@@ -122,6 +141,18 @@ export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaul
     "--r-board-ink": c.boardInk,
     "--r-serif": theme.font.serif,
     "--r-sans": theme.font.sans,
+    "--r-display": theme.font.display,
+    "--t-card": c.tileCard,
+    "--t-paper": c.tilePaper,
+    "--t-fill": c.tileFill,
+    "--t-text": c.tileText,
+    "--t-ink": c.tileBorder,
+    "--t-tile-shadow": c.tileShadow,
+    "--t-card-shadow": c.tileCardShadow,
+    "--t-border": `${theme.tiles.border}px`,
+    "--t-radius": `${theme.tiles.radius}px`,
+    "--t-shadow": `${theme.tiles.shadow}px`,
+    "--t-stroke": `${theme.tiles.numberStroke}px`,
     "--r-dur": `${theme.motion.durationMs}ms`,
     "--r-ease": theme.motion.easing,
     "--r-board": `${theme.board.size}px`,
@@ -145,36 +176,42 @@ export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaul
             layers={{
               danger: dangerLayer,
               lastMove: prev ? <LastMove uci={prev.uci} /> : null,
+              targetSquares: targets ? <TargetSquares targets={targets.list} births={targets.births} /> : null,
+              targetPawns: targets ? <TargetPawns targets={targets.list} births={targets.births} /> : null,
               threat: showThreat && ply ? <ThreatArrow key={k} ply={ply} /> : null,
               // The spotlight slot holds the one-off "moment" graphics: only-move or out-of-book.
               spotlight: spotlight && ply ? <Spotlight key={k} ply={ply} /> : isBook(index) && prev ? <BookExit key={k} uci={prev.uci} /> : null,
               labels: spotlight && ply?.label ? <SpotlightLabel key={k} label={ply.label} /> : null,
             }}
           />
+          {targets && <TargetNotes targets={targets.list} births={targets.births} index={index} opening={opening} />}
         </div>
 
         <div className="razor-side">
-          <div className="razor-cell razor-players">
+          <div className="razor-cell razor-players razor-tiles">
             <PlayerCard player={meta.black} side="b" toMove={toMove === "b" && !!ply} clock={clock} />
             <PlayerCard player={meta.white} side="w" toMove={toMove === "w" && !!ply} clock={clock} />
           </div>
           {on.winBar && (
             <div className="razor-cell razor-cell-win">
-              <span className="razor-eyebrow">Win probability</span>
-              <WinBar winWhite={winWhite} />
+              <TileCard badge="01" title="Win probability" frame={false}>
+                <WinBar winWhite={winWhite} />
+              </TileCard>
             </div>
           )}
           <div className="razor-cell razor-cell-labels">
-            <span className="razor-eyebrow">This position</span>
+            <TileCard badge="02" title="This position" frame={false}>
             <LabelPanel ply={ply} sharpness={ply ? sharpness[index].value : null} showSpotlight={spotlight} showFindability={on.findability} rating={rating} onRating={setRating} />
+            </TileCard>
           </div>
           <div className="razor-cell razor-cell-chips">
-            <span className="razor-eyebrow">Overlays</span>
-            <OverlayToggles
-              on={on}
-              onToggle={(k) => setOverlays((o) => ({ ...o, [k]: !o[k] }))}
-              hidden={on.broadcast ? BOARD_OVERLAYS : []}
-            />
+            <TileCard badge="03" title="Overlays" frame={false}>
+              <OverlayToggles
+                on={on}
+                onToggle={(k) => setOverlays((o) => ({ ...o, [k]: !o[k] }))}
+                hidden={on.broadcast ? BOARD_OVERLAYS : []}
+              />
+            </TileCard>
           </div>
         </div>
 
