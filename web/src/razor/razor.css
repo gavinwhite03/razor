@@ -216,6 +216,21 @@
    holds and fades (razor-plan, ends invisible). The stage is the positioning box for it. */
 .razor-board-stage { position: relative; flex: 1; min-width: 0; }
 
+/* Move header above the board: a blue sticker with the move number, then who played what. */
+.razor-board-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+.razor-move-badge {
+  font: 800 1.125rem/1 var(--r-display); color: var(--t-ink); background: var(--r-calm);
+  border: var(--t-border) solid var(--t-ink); border-radius: 8px; padding: 6px 12px;
+  box-shadow: calc(var(--t-shadow) / 2) calc(var(--t-shadow) / 2) 0 var(--t-tile-shadow);
+  font-variant-numeric: tabular-nums;
+}
+.razor-board-head-move { display: inline-flex; align-items: center; gap: 8px; font: 600 1rem var(--r-display); }
+.razor-board-head-move b { font-weight: 800; }
+.razor-board-head-ply { margin-left: auto; font: 600 0.75rem var(--r-sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--r-muted); font-variant-numeric: tabular-nums; }
+/* Paused: which of the move's animations is on the board. */
+.razor-phase-pick { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.razor-phase-pick .razor-eyebrow { margin-right: 4px; }
+
 /* Colour key under the board, lined up with the board (past the eval bar). */
 .razor-legend {
   list-style: none; margin: 12px 0 0; padding: 0;
@@ -382,6 +397,9 @@
 .razor-opening { margin: 6px 0 0; font-size: 0.8125rem; color: var(--r-muted); }
 .razor-eco { font-variant-numeric: tabular-nums; letter-spacing: 0.06em; color: var(--r-ink); margin-right: 4px; }
 .razor-book-tag { color: var(--r-ink); }
+.razor-track-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 14px 0 6px; }
+.razor-track-title { margin: 0; font: 800 1rem/1.2 var(--r-display); }
+.razor-track-key { font: 600 0.75rem var(--r-sans); color: var(--r-muted); }
 .razor-track { width: 100%; min-width: 0; overflow: hidden; cursor: pointer; touch-action: none; border-radius: 4px; }
 .razor-track svg { display: block; }
 

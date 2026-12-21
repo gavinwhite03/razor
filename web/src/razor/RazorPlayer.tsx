@@ -56,6 +56,17 @@ type Rating = (typeof theme.findability.ratings)[number];
 /** One board animation in a position's sequence (see phasesAt). */
 type Phase = "sacrifice" | "spotlight" | "book" | "danger" | "plan" | "targets" | "passed" | "threat";
 /** Animations that hold autoplay even when alone (danger and threat show on many moves). */
+/** Names for the paused switcher (one chip per animation the move has). */
+const PHASE_NAME: Record<Phase, string> = {
+  sacrifice: "Sacrifice",
+  spotlight: "Only move",
+  book: "Out of book",
+  danger: "King danger",
+  plan: "Plan played",
+  targets: "Weak points",
+  passed: "Passed pawn",
+  threat: "Threat",
+};
 const HELD: Phase[] = ["sacrifice", "spotlight", "book", "plan", "targets", "passed"];
 
 export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaultOverlays, colorScheme = "dark" }: RazorPlayerProps) {
@@ -186,6 +197,12 @@ export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaul
   const [step, setStep] = useState({ index, n: 0 });
   const phaseKey = phases.join(",");
   useEffect(() => {
+    // Paused: no cycling. Keep the animation that was up when the viewer paused (the switcher
+    // under the board picks another); a new position starts at its first one.
+    if (!pb.playing) {
+      setStep((s) => (s.index === index ? s : { index, n: 0 }));
+      return;
+    }
     setStep({ index, n: 0 });
     const count = phaseKey ? phaseKey.split(",").length : 0;
     if (count < 2) return;
@@ -200,10 +217,11 @@ export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaul
   const phaseN = step.index === index ? Math.min(step.n, Math.max(0, phases.length - 1)) : 0;
   const active: Phase | null = phases[phaseN] ?? null;
   const lastPhase = phaseN === phases.length - 1;
-  // Paused, the move's animations all stay on the board together, for analysis; playing, they
-  // take turns. (razor-frozen holds the ones that would otherwise fade, see razor.css.)
+  // One animation on the board at a time, playing or paused: playing they take turns; paused the
+  // chosen one stays up, held fully shown (razor-frozen, see razor.css), so the board never
+  // piles up. The viewer switches between them with the chips under the board.
   const paused = !pb.playing;
-  const shows = (p: Phase) => (paused ? phases.includes(p) : active === p);
+  const shows = (p: Phase) => active === p;
   const showThreat = shows("threat");
   // Where the viewer has dragged the plan card to (paused only), kept from move to move.
   const [planOffset, setPlanOffset] = useState({ x: 0, y: 0 });
@@ -337,6 +355,17 @@ export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaul
     >
       <div className="razor-layout">
         <div className="razor-board-wrap">
+          {/* Where we are, right above the board: move number, who moved, the move. */}
+          <div className="razor-board-head" aria-live="polite">
+            <span className="razor-move-badge">{prev ? `Move ${Math.floor((index - 1) / 2) + 1}` : "Start"}</span>
+            {prev && (
+              <span className="razor-board-head-move">
+                <span className={`razor-dot razor-dot-${prev.side}`} aria-hidden="true" />
+                {prev.side === "w" ? "White" : "Black"} played <b>{prev.san}</b>
+              </span>
+            )}
+            <span className="razor-board-head-ply">Ply {index} / {last}</span>
+          </div>
           <div className="razor-board-row">
           {on.evalBar && <EvalBar winWhite={winWhite} />}
           <div className={`razor-board-stage${paused ? " razor-frozen" : ""}`}>
@@ -381,6 +410,22 @@ export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaul
           />
           </div>
           </div>
+          {paused && phases.length > 1 && (
+            <div className="razor-tiles razor-phase-pick" role="group" aria-label="Animation on the board">
+              <span className="razor-eyebrow">On the board</span>
+              {phases.map((p, n) => (
+                <button
+                  key={p}
+                  type="button"
+                  className="razor-chip"
+                  aria-pressed={n === phaseN}
+                  onClick={() => setStep({ index, n })}
+                >
+                  {PHASE_NAME[p]}
+                </button>
+              ))}
+            </div>
+          )}
           <Legend on={on} />
           {/* Guide first, targets under it: once the guide folds away, the weaknesses lead. */}
           {on.opening && opening && (
@@ -439,6 +484,13 @@ export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaul
               {outOfBook && <span className="razor-book-tag"> · Out of book</span>}
             </p>
           )}
+          {/* Heading and a one-line key for the graph (the track itself is a picture). */}
+          <div className="razor-track-head">
+            <h3 className="razor-track-title">{on.sharpness ? "Sharpness across the game" : "Game timeline"}</h3>
+            <span className="razor-track-key">
+              {on.sharpness ? "Taller = fewer moves hold · red = razor-sharp · click to jump" : "Click to jump to a move"}
+            </span>
+          </div>
           <SharpnessTrack analysis={analysis} index={index} onSeek={(i) => { pb.pause(); pb.setIndex(i); }} show={on.sharpness} />
           <Controls pb={pb} hasTurningPoints={analysis.turning_points.length > 0} />
         </div>
