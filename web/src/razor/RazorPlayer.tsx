@@ -148,7 +148,7 @@ export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaul
       if (on.sacrifice && sacrifices[i]) out.push("sacrifice");
       if (i < plies.length && isSpot(i)) out.push("spotlight");
       else if (isBook(i)) out.push("book");
-      if (on.broadcast && (picks[i]?.kind === "danger" || picks[i]?.kind === "hanging")) out.push("danger");
+      if (on.broadcast && picks[i]?.kind === "danger") out.push("danger");
       if (hasPlan(i)) out.push("plan");
       if (newTarget(i)) out.push("targets");
       if (passerSeries && passerSeries.fresh[i].length > 0) out.push("passed");
@@ -218,10 +218,8 @@ export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaul
       ? !shows("danger")
         ? null
         : story?.kind === "danger"
-        ? <DangerWash key={k} ply={ply} sides={[story.side!]} hanging={[]} />
-        : story?.kind === "hanging"
-          ? <DangerWash key={k} ply={ply} sides={[]} hanging={story.squares} />
-          : null
+        ? <DangerWash key={k} ply={ply} sides={[story.side!]} />
+        : null
       : on.danger
         ? <DangerWash ply={ply} />
         : null;

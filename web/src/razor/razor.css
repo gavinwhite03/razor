@@ -436,7 +436,7 @@
   to   { stroke-dashoffset: 0; }
 }
 
-/* Shape growing from its centre (hanging square, arrowhead). */
+/* Shape growing from its centre (arrowhead). */
 .razor-anim-pop { animation: razor-pop var(--dur) var(--r-ease) var(--delay) both; }
 @keyframes razor-pop {
   from { transform: scale(0.45); opacity: 0; }

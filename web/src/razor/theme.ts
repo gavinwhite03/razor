@@ -25,12 +25,10 @@ export const theme = {
     dangerMaxOpacity: 0.75, // danger wash opacity at v = 1
     lastMoveOpacity: 0.4,
     threatWidth: 7,
-    hangingOpacity: 0.9, // deep red square under a hanging piece
-    hangingBorder: 3, // inset border in the alarm colour (board units)
     bookOutline: 2.5, // outline round the out-of-book move's squares (board units)
     bookRing: 2, // ripple ring stroke (board units)
     spotlightOutline: 5, // outline round the spotlight's squares (board units)
-    spotlightTint: 0.38, // fill opacity on the spotlight's two squares (the board is not dimmed)
+    spotlightTint: 0.35, // fill opacity on the spotlight's two squares (the board is not dimmed)
     targetInset: 5, // weak-square outline sits this far inside the square (board units)
     targetOutline: 2.5, // weak-square outline and pawn crosshair stroke (board units)
     targetDash: "6 5", // a plain hole is dashed; an outpost (enemy pawn guards it) is solid
@@ -120,7 +118,6 @@ export const theme = {
     spotlight: { convergeMs: 520, convergeStaggerMs: 120, convergeScale: 2.8, traceDelayMs: 380, traceMs: 360, traceStaggerMs: 120, pillDelayMs: 420, pillMs: 300 },
     threat: { drawMs: 380, headDelayMs: 330, headMs: 220, pulseDelayMs: 380, pulseMs: 600, pulseScale: 1.9, pillDelayMs: 300, pillMs: 300 },
     danger: { pulseMs: 700, pulseScale: 3.2, ringStepMs: 90, washMs: 360 },
-    hanging: { popMs: 300, traceDelayMs: 160, traceMs: 360, staggerMs: 140 },
     // Targets: the mark flashes in, holds and fades (flashMs in all), and its written note rises
     // in below the board at noteDelayMs, as the mark starts to fade: the board hands over to text.
     // flashMs: mark + its word pill on the board; the note below rises in as they fade.
@@ -169,7 +166,6 @@ export interface Palette {
   boardInk: string; // coordinates, spotlight outline and defence lines drawn ON the board
   lastMove: string; // tint on the last move's squares
   boardPill: string; // in-board label pills ("1 move holds", "Threat" uses alarm)
-  hanging: string; // deep red fill under hanging pieces
   // Stat tiles. The accent tile is always `calm`; everything else is neutral.
   tileCard: string; // outer card
   tilePaper: string; // inner panel
@@ -185,7 +181,8 @@ export interface Palette {
   passer: string; // passed pawns: arrow to the queening square (a strength, not a weakness)
   plan: string; // "Plan played" banner over the board, and its rings
   sacrifice: string; // major sacrifice: banner, burst on the square
-  spotlight: string; // only-move spotlight: tint and outline on its two squares
+  spotlight: string; // only-move spotlight: tint on its two squares
+  spotlightEdge: string; // and their outline
   planText: string;
   alarm: string; // the ONE alarm colour: danger, threats, razor-sharp stretches on the track
   calm: string; // White's side of the win bar, defence edges, last move
@@ -206,7 +203,6 @@ export const palettes: Record<"light" | "dark", Palette> = {
     boardInk: "#1B1B1B",
     lastMove: "#2E5E8C",
     boardPill: "#1B1B1B",
-    hanging: "#8E0B20",
     tileCard: "#F3EBDC",
     tilePaper: "#FDF9F0",
     tileFill: "#1B1B1B",
@@ -219,7 +215,8 @@ export const palettes: Record<"light" | "dark", Palette> = {
     passer: "#15803D",
     plan: "#F4D35E",
     sacrifice: "#E11D48",
-    spotlight: "#0EA5A4", // teal: apart from the blue board squares and the other marks
+    spotlight: "#FFFFFF",
+    spotlightEdge: "#111111",
     planText: "#141414",
     alarm: "#C8102E",
     calm: "#2E5E8C",
@@ -239,7 +236,6 @@ export const palettes: Record<"light" | "dark", Palette> = {
     boardInk: "#16273A",
     lastMove: "#F4D35E", // warm tint: blue would vanish on a blue board
     boardPill: "#141414",
-    hanging: "#A3122B",
     // Dark stickers: black outlines read against the raised card colours, and the cards' own
     // hard shadow is the calm blue, since a black shadow would vanish on the near-black page.
     tileCard: "#1A1A1F",
@@ -256,7 +252,8 @@ export const palettes: Record<"light" | "dark", Palette> = {
     passer: "#5BE0A0", // mint green: apart from the blue board, both target colours and the yellow plan
     plan: "#FFD95A",
     sacrifice: "#FF4D6D", // hot pink-red: apart from the danger wash's darker red
-    spotlight: "#2DE2E6", // cyan: reads on both board square colours, apart from the other marks
+    spotlight: "#FFFFFF", // white tint, black frame: neutral, apart from every coloured mark
+    spotlightEdge: "#111111",
     planText: "#141414",
     alarm: "#F0384F", // brighter than the light-mode red so it reads on near-black
     calm: "#6EA2D6", // lighter blue for the same reason
