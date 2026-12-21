@@ -5,8 +5,9 @@ FROM python:3.12-slim
 
 # Stockfish (GPL-3). Debian's package ships its licence under /usr/share/doc/stockfish.
 # Its version can trail the Stockfish 19 used for the hero data; meta.engine.version records which ran.
+# libgomp1: OpenMP runtime that LightGBM loads; python:slim does not ship it.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends stockfish \
+ && apt-get install -y --no-install-recommends stockfish libgomp1 \
  && rm -rf /var/lib/apt/lists/*
 
 ENV RAZOR_STOCKFISH=/usr/games/stockfish \
