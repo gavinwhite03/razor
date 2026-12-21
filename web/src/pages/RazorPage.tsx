@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { RazorPlayer } from "../razor/RazorPlayer";
 import { RazorLogo } from "./RazorLogo";
+import { TryGame, type TryResult } from "./TryGame";
 import type { GameAnalysis } from "../razor/types/gameAnalysis";
 
 // The hero game; `?game=sample_clock_game` loads the small clocked fixture (for clock rings).
@@ -10,6 +11,8 @@ const DATA_URL = `${import.meta.env.BASE_URL}data/${gameId.replace(/[^a-z0-9_]/g
 export default function RazorPage() {
   const [analysis, setAnalysis] = useState<GameAnalysis | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A game the visitor analysed ("Try any game"); while set it replaces the hero game in the player.
+  const [mine, setMine] = useState<TryResult | null>(null);
 
   useEffect(() => {
     fetch(DATA_URL)
@@ -21,7 +24,14 @@ export default function RazorPage() {
       .catch((e: unknown) => setError(String(e)));
   }, []);
 
-  const meta = analysis?.meta;
+  const shown = mine?.analysis ?? analysis;
+  const meta = shown?.meta;
+  const check = mine?.evalCheck;
+
+  function showMine(r: TryResult) {
+    setMine(r);
+    document.getElementById("player")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
   const year = meta?.date?.slice(0, 4);
 
   return (
@@ -63,23 +73,40 @@ export default function RazorPage() {
         <section className="stage" id="player" aria-labelledby="stage-title">
           <div className="stage-head">
             <div>
-              <span className="eyebrow">Hero game</span>
+              <span className="eyebrow">{mine ? "Your game" : "Hero game"}</span>
               {meta && (
                 <h2 className="stage-title" id="stage-title">
                   {meta.white.name} <em>vs</em> {meta.black.name}
                 </h2>
               )}
             </div>
-            {meta && (
-              <span className="eyebrow" style={{ color: "var(--muted)" }}>
-                {meta.event}
-                {year ? ` · ${year}` : ""}
-              </span>
-            )}
+            <div className="stage-side">
+              {meta && (
+                <span className="eyebrow" style={{ color: "var(--muted)" }}>
+                  {meta.event}
+                  {year && /^\d{4}$/.test(year) ? ` · ${year}` : ""}
+                </span>
+              )}
+              {mine && (
+                <button type="button" className="stage-back" onClick={() => setMine(null)}>
+                  ← Back to the hero game
+                </button>
+              )}
+            </div>
           </div>
+          {/* Lichess stored its own evals in this game: say so where they disagree badly with ours. */}
+          {check && check.disagreements > 0 && (
+            <p className="stage-note" role="note">
+              Lichess&rsquo;s own evaluation differs from ours by {check.threshold_win_pct}+ win-% points at{" "}
+              {check.disagreements} of {check.compared} positions (moves{" "}
+              {check.plies.slice(0, 6).map((i) => `${Math.floor((i - 1) / 2) + 1}${i % 2 ? "." : "…"}`).join(", ")}
+              {check.plies.length > 6 ? ", …" : ""}).
+            </p>
+          )}
           {error && <p role="alert">Could not load game data: {error}</p>}
-          {analysis && <RazorPlayer analysis={analysis} autoplay colorScheme="dark" />}
+          {shown && <RazorPlayer key={shown.meta.id} analysis={shown} autoplay colorScheme="dark" />}
         </section>
+        <TryGame onResult={showMine} />
         <p className="keys">
           <span><kbd>←</kbd><kbd>→</kbd>step</span>
           <span><kbd>Space</kbd>play / pause</span>

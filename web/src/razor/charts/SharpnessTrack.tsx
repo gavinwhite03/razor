@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { theme } from "../theme";
 import type { GameAnalysis } from "../types/gameAnalysis";
 import { sharpnessSeries } from "./sharpness";
+import type { View } from "../director";
 
 /**
  * Sharpness track (replaces the brief's tension track, HANDOFF 5.6): an area chart of how
@@ -23,11 +24,14 @@ import { sharpnessSeries } from "./sharpness";
  */
 export function SharpnessTrack({
   analysis,
+  rating,
   index,
   onSeek,
   show,
 }: {
   analysis: GameAnalysis;
+  /** Whose eyes: sharpness is what that player loses here on average (see director View). */
+  rating: View;
   index: number;
   onSeek: (i: number) => void;
   show: boolean;
@@ -46,7 +50,7 @@ export function SharpnessTrack({
 
   // Points: one per position with ply data (the final position has none, so it repeats the last
   // value to keep the shape flush with the right edge).
-  const series = useMemo(() => sharpnessSeries(plies), [plies]);
+  const series = useMemo(() => sharpnessSeries(plies, rating), [plies, rating]);
   const values = useMemo(() => series.map((p) => p.value), [series]);
   const points = useMemo(() => [...values.map((v, i) => [i, v] as const), [last, values[last - 1] ?? 0] as const], [values, last]);
 

@@ -1,46 +1,62 @@
 import { theme } from "../theme";
 import type { Ply } from "../types/gameAnalysis";
 
+import { lossAt, type View } from "../director";
+
 /**
- * Sharpness as drawn on the track: the position's own sharpness, lifted by how long a line of
- * only-moves the side to move must now find.
+ * Sharpness as drawn on the track and the Sharpness tile: how much a player at the selected
+ * rating gives away here on average, from the pipeline's ply.expected_loss (metrics.expected_loss:
+ * each move's win% drop from the best, weighted by Maia-2's chance of playing it).
  *
- * The forced line comes from the pipeline (ply.forced_line): from an only-move position, it
- * follows the engine's line and counts how many of the mover's moves in a row are again only-moves.
- * An only-move is the one move that holds, or, for a side that is already winning, the one move
- * that keeps it winning (so routine conversion of a won position does not count). Miss any one of them and the position is lost, so a longer line
- * means a harder task. It looks AHEAD along the engine's line, not at what was played later.
+ * Expected loss is in win% points and has a long tail (a calm move ~1-5, a sacrifice to meet
+ * ~20, a quiet only-move that natural moves miss 40+), so it is mapped onto 0-100 with a
+ * saturating curve:
  *
- *   value = baseWeight x sharpness + lineWeight x (1 - lineDecay^(length - 1))     (length >= 1)
- *   value = baseWeight x sharpness                                                 (length 0)
+ *   value = 100 x (1 - e^(-loss / lossScale))      lossScale 15: 5 -> 28, 18 -> 70, 42 -> 94
  *
- * A lone only-move (length 1) scores just its own share (60); each further only-move on the line
- * adds less than the one before, up to lineWeight: 2 -> 72, 3 -> 80, 5 -> 90, 8 -> 97.
+ * So an obvious recapture (everyone plays it) reads calm even though every other move loses, and
+ * a position where the natural moves are the losing ones reads razor-sharp.
  *
- * Neutral positions (every legal move holds: a forced move, or a side so lost that nothing
- * changes the result) repeat the previous value, so the track does not flicker between a
- * hunter's only-moves and the hunted side's "nothing matters" turns.
+ * One value per TURN (a full move: White's decision and Black's reply share it), the sharper of
+ * the two. A move is as sharp as its hardest decision: an obvious reply (a forced recapture, a
+ * king step out of check) does not make the moment calm while the other side's decisions are
+ * razor-sharp, so the track reads move by move instead of zigzagging every half-move.
+ *
+ * Neutral positions (a forced move, or every move holds: a side so lost or so won that nothing
+ * changes the result) do not count towards their turn; a turn with nothing else repeats the
+ * previous turn's value.
+ *
+ * Files without expected_loss (older analyses) fall back to the holds-based ply.sharpness.
  */
 export interface SharpnessPoint {
   value: number; // 0-100, what the track draws
   line: number; // only-moves in a row the mover must find from here (0 = not an only-move)
 }
 
-export function sharpnessSeries(plies: Ply[]): SharpnessPoint[] {
+export function sharpnessSeries(plies: Ply[], view: View): SharpnessPoint[] {
   const s = theme.sharpness;
+  // 1. Each decision on its own (null = neutral, it does not count).
+  const own = plies.map((p) => {
+    if (p.legal_moves <= 1 || p.holds_count >= p.legal_moves) return null;
+    const loss = lossAt(p, view);
+    return loss != null ? 100 * (1 - Math.exp(-loss / s.lossScale)) : p.sharpness;
+  });
+  // 2. Group by turn: the full-move number in the FEN (field 6), so a game that starts with
+  //    Black to move still pairs each move with its own reply.
+  const turnOf = (p: Ply) => Number(p.fen.split(" ")[5] ?? 0);
+  const turnMax = new Map<number, number>();
+  plies.forEach((p, i) => {
+    const v = own[i];
+    if (v == null) return;
+    const t = turnOf(p);
+    turnMax.set(t, Math.max(turnMax.get(t) ?? 0, v));
+  });
+  // 3. Every ply takes its turn's value; a turn with only neutral positions carries the last one.
   const out: SharpnessPoint[] = [];
   let previous = 0;
   for (const p of plies) {
-    const line = p.forced_line.length;
-    let value: number;
-    if (p.holds_count >= p.legal_moves) {
-      value = previous; // neutral: carry the running value
-    } else {
-      value = s.baseWeight * p.sharpness;
-      if (line >= 1) value += s.lineWeight * (1 - Math.pow(s.lineDecay, line - 1));
-    }
-    value = Math.min(100, value);
-    out.push({ value, line });
+    const value = turnMax.get(turnOf(p)) ?? previous;
+    out.push({ value, line: p.forced_line.length });
     previous = value;
   }
   return out;

@@ -3,6 +3,7 @@ so these run in CI without network access, Stockfish or Maia-2."""
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 from pathlib import Path
@@ -160,6 +161,21 @@ def test_cache_survives_restart(tmp_path):
     assert r.json()["status"] == "done" and lichess2.calls == 0
 
 
+def test_results_from_an_older_analysis_are_redone(tmp_path):
+    client, _ = make_client(tmp_path)
+    with client:
+        wait(client, client.post("/analyze", json={"url": f"lichess.org/{GAME_ID}"}).json()["job_id"])
+    # Age the cached result: it now looks like it came from an earlier Razor version.
+    path = tmp_path / f"{GAME_ID}.json"
+    entry = json.loads(path.read_text(encoding="utf-8"))
+    entry["result"]["meta"]["razor_version"] = "0.0.1"
+    path.write_text(json.dumps(entry), encoding="utf-8")
+    client2, lichess2 = make_client(tmp_path)
+    with client2:
+        body = wait(client2, client2.post("/analyze", json={"url": f"lichess.org/{GAME_ID}"}).json()["job_id"])
+    assert body["cached"] is False and lichess2.calls == 1
+
+
 def test_pasted_pgn(tmp_path):
     client, lichess = make_client(tmp_path)
     with client:
@@ -254,3 +270,19 @@ def test_analysis_failures_become_job_errors(tmp_path):
         body = wait(client, client.post("/analyze", json={"url": f"lichess.org/{GAME_ID}"}).json()["job_id"])
     assert body["status"] == "error" and "/secret" not in body["error"]
     assert not (tmp_path / f"{GAME_ID}.json").exists()  # failures are not cached
+
+
+def test_locked_maia_forwards_everything_the_pipeline_calls():
+    # analyze_game calls maia.human_stats; the API's thread-safe wrapper must expose it too.
+    from app.analyzer import _LockedMaia
+
+    class FakeMaia:
+        def findability(self, fen, good):
+            return {"2000": 0.5}
+
+        def human_stats(self, fen, good, sweep, player=None):
+            return {"findability": {"2000": 0.5}, "player": player}
+
+    locked = _LockedMaia(FakeMaia())
+    assert locked.findability("fen", []) == {"2000": 0.5}
+    assert locked.human_stats("fen", [], {}, (1500, 1600)) == {"findability": {"2000": 0.5}, "player": (1500, 1600)}

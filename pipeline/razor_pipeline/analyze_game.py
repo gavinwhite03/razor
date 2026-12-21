@@ -236,7 +236,14 @@ def analyze_game(
     max_plies: int | None = None,
     progress: Callable[[float], None] | None = None,
     use_explorer: bool = True,
+    player_ratings: bool = False,
 ) -> dict[str, Any]:
+    """Per-ply Razor analysis of one game (schema GameAnalysis).
+
+    ``player_ratings``: a user's game. Besides the reference ratings, human odds and expected loss
+    are computed at each mover's own rating against the opponent's (ply.player_view). Master games
+    (the hero) leave it off: the 2000 reference, with the obvious-move rule, stands in for them.
+    """
     game = read_pgn(pgn_text)
     h = game.headers
     nodes = list(game.mainline())  # node i holds move i and the comment/clock after it
@@ -297,9 +304,21 @@ def analyze_game(
 
         # Human odds for every position: the chance a player at each reference rating picks a
         # move that works (metrics.good_moves). A position with one legal move has nothing to find.
-        findability = None
+        # Expected loss (metrics.expected_loss), from the same Maia pass: what the web draws as
+        # Sharpness. A single legal move costs nothing.
+        # Each rating's numbers may come from a lower rating when the move is obvious to it
+        # (metrics.obvious_rating; named in obvious_from).
+        findability = expected_loss = obvious_from = player_view = None
+        own, opp = (white_rating, black_rating) if side == "w" else (black_rating, white_rating)
+        player = (own, opp if opp is not None else own) if player_ratings and own is not None else None
         if maia is not None and spread.n > 1:
-            findability = maia.findability(board.fen(), metrics.good_moves(sweep))
+            hs = maia.human_stats(board.fen(), metrics.good_moves(sweep), sweep, player)
+            findability, expected_loss = hs["findability"], hs["expected_loss"]
+            obvious_from, player_view = hs["obvious_from"], hs["player"]
+        elif maia is not None:
+            expected_loss = {str(r): 0.0 for r in config.FINDABILITY_RATINGS}
+            if player is not None:
+                player_view = {"rating": player[0], "odds": None, "loss": 0.0, "obvious_from": None}
 
         plies.append(
             {
@@ -320,6 +339,9 @@ def analyze_game(
                 "played_drop": round(played_drop, 1),
                 "classification": classification,
                 "findability": findability,
+                "expected_loss": expected_loss,
+                "obvious_from": obvious_from,
+                "player_view": player_view,
                 "forced_line": line,
                 "danger": bf.danger_zones(board),
                 "hanging": bf.hanging_pieces(board),
@@ -414,7 +436,8 @@ def build_dummy(pgn_text: str, game_id: str) -> dict[str, Any]:
                 "best_move": {"uci": move.uci(), "san": san}, "legal_moves": board.legal_moves.count(),
                 "holds_count": 1, "winning_count": 0, "label": None, "sharpness": 0.0,
                 "blunder_risk": 0.0, "tension": 0.0, "played_drop": 0.0, "classification": "best",
-                "findability": None, "forced_line": {"length": 0, "san": []},
+                "findability": None, "expected_loss": None, "obvious_from": None, "player_view": None,
+                "forced_line": {"length": 0, "san": []},
                 "danger": {"w": [], "b": []}, "hanging": [], "threat": None,
                 "clock": None, "opening": opening_info["by_position"][i],
             }
@@ -442,7 +465,7 @@ def write_analysis(analysis: dict[str, Any], path: Path) -> None:
     validate(analysis)
     path.parent.mkdir(parents=True, exist_ok=True)
     # Compact separators keep the hero file small; it is fetched by the page.
-    path.write_text(json.dumps(analysis, separators=(",", ":")) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(analysis, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote {path} ({len(analysis['plies'])} plies, {path.stat().st_size // 1024} KB)")
 
 
@@ -490,6 +513,7 @@ def main() -> None:
         analysis = analyze_game(
             pgn, game_id, eng, maia=maia, settings=settings,
             cache_dir=None if args.no_cache else config.CACHE_DIR, progress=report,
+            player_ratings=not args.hero,  # a --pgn game is a user's game: use their ratings
         )
     print(file=sys.stderr)
     write_analysis(analysis, out)

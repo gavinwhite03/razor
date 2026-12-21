@@ -101,10 +101,17 @@ class ResultCache:
         if not p.exists():
             return None
         try:
-            return json.loads(p.read_text(encoding="utf-8"))
+            entry = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             log.warning("unreadable cache entry %s; ignoring it", p)
             return None
+        # A result from an older analysis lacks newer numbers (or computes them differently):
+        # treat it as a miss so the game is analysed again the current way.
+        version = (entry.get("result") or {}).get("meta", {}).get("razor_version")
+        if version != config.RAZOR_VERSION:
+            log.info("cache entry %s is from razor %s, not %s; re-analysing", p.name, version, config.RAZOR_VERSION)
+            return None
+        return entry
 
     def put(self, key: str, entry: dict[str, Any]) -> None:
         self.root.mkdir(parents=True, exist_ok=True)

@@ -116,6 +116,28 @@ def _masters_stats(board: chess.Board) -> dict[str, int]:
     return stats
 
 
+def _masters_moves(board: chess.Board) -> dict[str, int]:
+    """Master games per move played from this position, {uci: games} (cached on disk).
+
+    Counts the move itself, not the position it leads to: that position can also be reached by
+    another move order (a transposition), so its own game count can exceed the games here.
+    The explorer lists the most played moves (EXPLORER_MOVES); a move outside that list is rare.
+    """
+    cache = config.CACHE_DIR / "explorer"
+    path = cache / (hashlib.sha1(board.epd().encode()).hexdigest() + "_moves.json")
+    if path.exists():
+        return {k: int(v) for k, v in json.loads(path.read_text(encoding="utf-8")).items()}
+    query = urllib.parse.urlencode({"fen": board.fen(), "moves": config.EXPLORER_MOVES, "topGames": 0})
+    req = urllib.request.Request(f"{config.EXPLORER_URL}?{query}", headers={"User-Agent": "razor-pipeline/0.2"})
+    with urllib.request.urlopen(req, timeout=config.EXPLORER_TIMEOUT_S) as resp:
+        data = json.load(resp)
+    out = {m["uci"]: int(m["white"]) + int(m["draws"]) + int(m["black"]) for m in data.get("moves", [])}
+    cache.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(out), encoding="utf-8")
+    time.sleep(config.EXPLORER_DELAY_S)
+    return out
+
+
 def _masters_count(board: chess.Board) -> int:
     """Master games that reached this position."""
     return sum(_masters_stats(board).values())
@@ -126,7 +148,8 @@ def opening_stats(moves: list[chess.Move], by_position: list[Opening | None]) ->
 
     Taken at the position where the opening got its final name (the first position carrying it):
     how many master games reached it, White win / draw / Black win percentages, and its share of
-    the master games from the position before (how often masters choose that move there).
+    the master games from the position before (how often masters choose that MOVE there, counted
+    per move so a transposition into the same position cannot push it past 100%).
     None when the game has no named opening, or the explorer is unreachable.
     """
     final = by_position[-1] if by_position else None
@@ -138,6 +161,7 @@ def opening_stats(moves: list[chess.Move], by_position: list[Opening | None]) ->
         board.push(move)
     try:
         before = _masters_stats(board) if ply > 0 else None
+        chose = _masters_moves(board).get(moves[ply - 1].uci(), 0) if ply > 0 else 0
         if ply > 0:
             board.push(moves[ply - 1])
         here = _masters_stats(board)
@@ -154,7 +178,7 @@ def opening_stats(moves: list[chess.Move], by_position: list[Opening | None]) ->
         "white": pct(here["white"]),
         "draws": pct(here["draws"]),
         "black": pct(here["black"]),
-        "share": round(100 * games / prior, 1) if prior else None,
+        "share": round(100 * chose / prior, 1) if prior else None,
     }
 
 

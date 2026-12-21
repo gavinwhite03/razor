@@ -59,9 +59,25 @@ def test_opening_stats_from_masters_counts(monkeypatch):
     counts = iter([{"white": 500, "draws": 300, "black": 200}, {"white": 160, "draws": 140, "black": 100}])
     monkeypatch.setattr(openings, "_masters_stats", lambda board: next(counts))
     moves = _moves("e4 d6 d4 Nf6 Nc3 g6")
-    stats = openings.opening_stats(moves, openings.track(moves).by_position)
+    track = openings.track(moves).by_position
+    naming = moves[next(i for i, o in enumerate(track) if o == track[-1]) - 1]
+    monkeypatch.setattr(openings, "_masters_moves", lambda board: {naming.uci(): 400, "a2a3": 600})
+    stats = openings.opening_stats(moves, track)
     assert stats is not None and stats["games"] == 400
     assert (stats["white"], stats["draws"], stats["black"], stats["share"]) == (40.0, 35.0, 25.0, 40.0)
+
+
+def test_opening_share_counts_the_move_not_transpositions(monkeypatch):
+    # 1000 games before; the position after is reached 1428 times (other move orders transpose
+    # into it) but only 300 masters chose this move here: the share is 30%, not 142.8%.
+    counts = iter([{"white": 500, "draws": 300, "black": 200}, {"white": 600, "draws": 528, "black": 300}])
+    monkeypatch.setattr(openings, "_masters_stats", lambda board: next(counts))
+    moves = _moves("e4 d6 d4 Nf6 Nc3 g6")
+    track = openings.track(moves).by_position
+    naming = moves[next(i for i, o in enumerate(track) if o == track[-1]) - 1]
+    monkeypatch.setattr(openings, "_masters_moves", lambda board: {naming.uci(): 300})
+    stats = openings.opening_stats(moves, track)
+    assert stats is not None and stats["games"] == 1428 and stats["share"] == 30.0
 
 
 def test_opening_stats_none_when_explorer_down(monkeypatch):
