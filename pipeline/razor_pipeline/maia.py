@@ -2,7 +2,8 @@
 
 Maia-2 (MIT) buckets ratings into 100-point bins from "<1100" to ">=2000", so ratings are
 clamped into [MAIA_ELO_MIN, MAIA_ELO_MAX]: the 2000 toggle means "2000 and above".
-Both players are assumed to have the reference rating (elo_self == elo_oppo).
+For the reference ratings both players are assumed equal (elo_self == elo_oppo); a user's game
+(``player`` in human_stats) uses each mover's own rating against the opponent's.
 Weights (~280 MB per model) download from Google Drive on first use into pipeline/data/maia2_models.
 """
 

@@ -3,6 +3,7 @@ so these run in CI without network access, Stockfish or Maia-2."""
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 from pathlib import Path
@@ -158,6 +159,21 @@ def test_cache_survives_restart(tmp_path):
     with client2:
         r = client2.post("/analyze", json={"url": f"lichess.org/{GAME_ID}"})
     assert r.json()["status"] == "done" and lichess2.calls == 0
+
+
+def test_results_from_an_older_analysis_are_redone(tmp_path):
+    client, _ = make_client(tmp_path)
+    with client:
+        wait(client, client.post("/analyze", json={"url": f"lichess.org/{GAME_ID}"}).json()["job_id"])
+    # Age the cached result: it now looks like it came from an earlier Razor version.
+    path = tmp_path / f"{GAME_ID}.json"
+    entry = json.loads(path.read_text(encoding="utf-8"))
+    entry["result"]["meta"]["razor_version"] = "0.0.1"
+    path.write_text(json.dumps(entry), encoding="utf-8")
+    client2, lichess2 = make_client(tmp_path)
+    with client2:
+        body = wait(client2, client2.post("/analyze", json={"url": f"lichess.org/{GAME_ID}"}).json()["job_id"])
+    assert body["cached"] is False and lichess2.calls == 1
 
 
 def test_pasted_pgn(tmp_path):

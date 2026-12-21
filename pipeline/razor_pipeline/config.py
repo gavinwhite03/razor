@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-RAZOR_VERSION = "0.1.0"
+RAZOR_VERSION = "0.2.0"  # bump when the analysis changes: the API cache drops older results
 
 # --- Paths -------------------------------------------------------------------
 PIPELINE_DIR = Path(__file__).resolve().parent.parent
@@ -112,6 +112,7 @@ EXPLORER_URL = "https://explorer.lichess.ovh/masters"
 BOOK_MIN_GAMES = 5
 EXPLORER_DELAY_S = 0.25         # pause between explorer requests (be polite to Lichess)
 EXPLORER_TIMEOUT_S = 10.0
+EXPLORER_MOVES = 30             # moves listed per position when counting how often masters chose one
 
 # --- 6. Training data --------------------------------------------------------
 # --- Try-it API (HANDOFF section 7) -------------------------------------------

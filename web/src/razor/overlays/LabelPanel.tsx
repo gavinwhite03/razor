@@ -47,7 +47,10 @@ export function LabelPanel({
   // rating that stood in when the move is obvious to it.
   const obvious = ply ? obviousAt(ply, rating) : null;
   const own = rating === "player" ? ply?.player_view?.rating : null;
-  const note = [own != null ? `at ${own}` : null, obvious != null ? `obvious at ${obvious}` : null]
+  const f = theme.findability;
+  const modelled = own == null ? null : Math.max(f.maiaMin, Math.min(f.maiaMax, own));
+  const ownText = own == null ? null : modelled === own ? `at ${own}` : `${own}, read at ${modelled}`;
+  const note = [ownText, obvious != null ? `obvious at ${obvious}` : null]
     .filter(Boolean)
     .join(" · ");
   const sharp = sharpness != null ? Math.round(sharpness) : null;

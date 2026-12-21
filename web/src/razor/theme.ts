@@ -135,12 +135,22 @@ export const theme = {
     lowFraction: 0.1, // ring turns red under 10% of base time...
     lowSeconds: 30, // ...or under 30 seconds
   },
+  // "Try any game" (pages/TryGame): how often to ask the API how a job is doing, and how many
+  // failed polls in a row (a dropped connection, a restarting server) before giving up.
+  tryIt: {
+    pollMs: 1000,
+    maxPollErrors: 5,
+  },
   findability: {
     ratings: [1200, 1600, 2000] as const,
     defaultRating: 2000,
     // The only-move spotlight shows only when the human odds at the selected rating are BELOW
     // this: an only move most players would find anyway (a recapture, an obvious trade) is no story.
     spotlightMaxOdds: 0.5,
+    // Maia-2's rating range (pipeline config MAIA_ELO_MIN/MAX): a player outside it is read at the
+    // nearest end, and the Human odds note says so.
+    maiaMin: 1100,
+    maiaMax: 2000,
   },
   mobileBreakpoint: 820, // px; below this the player stacks vertically
 } as const;
