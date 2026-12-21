@@ -30,7 +30,7 @@ export default function RazorPage() {
         <div className="hero-bar">
           <span className="eyebrow">A concept for chess broadcasts</span>
           <span className="hero-mark">
-            <RazorLogo size={24} title="" />
+            <RazorLogo size={30} title="" />
             Razor
           </span>
         </div>

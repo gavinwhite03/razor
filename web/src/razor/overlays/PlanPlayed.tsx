@@ -2,7 +2,7 @@ import { SQUARE, squareCenter } from "../board/geometry";
 import type { PlanEvent } from "../openings/plans";
 import { useColors } from "../colors";
 import { theme } from "../theme";
-import { useRef } from "react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
 import { anim } from "./anim";
 
 /**
@@ -12,7 +12,7 @@ import { anim } from "./anim";
  * per arrival at that position; autoplay holds there long enough for the banner to finish.
  * Paused, the banner becomes a card that stays up and can be dragged off the board.
  */
-type Offset = { x: number; y: number };
+export type Offset = { x: number; y: number };
 
 export function PlanBanner({
   events,
@@ -25,9 +25,6 @@ export function PlanBanner({
   /** Paused: a card that stays up and can be dragged off the board (offset from the board centre). */
   card?: { offset: Offset; onMove: (o: Offset) => void };
 }) {
-  // Drag: pointer capture keeps the card following the pointer even outside the board. The
-  // offset lives in the parent so the card stays where it was put from move to move.
-  const drag = useRef<{ x: number; y: number; start: Offset } | null>(null);
   const lines = events.map((e) => (
     <p key={e.text} className="razor-plan-line">
       <span className={`razor-dot razor-dot-${e.side}`} aria-hidden="true" />
@@ -46,14 +43,43 @@ export function PlanBanner({
     );
   }
 
+  return (
+    <DragCard className="razor-plan" label="Plan played" card={card}>
+      {lines}
+    </DragCard>
+  );
+}
+
+/**
+ * A banner turned into a card while paused: it stays up and can be dragged anywhere (pointer
+ * capture keeps it following the pointer even off the board), nudged with the arrow keys, and
+ * re-centred with a double-click. The offset lives in the parent so the card stays where it was
+ * put from move to move. Used by the plan and sacrifice cards.
+ */
+export function DragCard({
+  className,
+  label,
+  card,
+  style,
+  children,
+}: {
+  className: string;
+  /** The card's heading, shown with a grip. */
+  label: ReactNode;
+  card: { offset: Offset; onMove: (o: Offset) => void };
+  /** Extra positioning (e.g. the sacrifice card's top). */
+  style?: CSSProperties;
+  children: ReactNode;
+}) {
+  const drag = useRef<{ x: number; y: number; start: Offset } | null>(null);
   const { offset, onMove } = card;
   const nudge = theme.anim.plan.keyNudge;
   return (
     <div
-      className="razor-plan is-card"
-      style={{ transform: `translate(calc(-50% + ${offset.x}px), calc(-50% + ${offset.y}px))` }}
+      className={`${className} is-card`}
+      style={{ ...style, transform: `translate(calc(-50% + ${offset.x}px), calc(-50% + ${offset.y}px))` }}
       role="dialog"
-      aria-label="Plan played (drag to move, arrow keys to nudge, double-click to re-centre)"
+      aria-label={`${typeof label === "string" ? label : "Card"} (drag to move, arrow keys to nudge, double-click to re-centre)`}
       tabIndex={0}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -75,14 +101,14 @@ export function PlanBanner({
         onMove({ x: offset.x + dir[0] * nudge, y: offset.y + dir[1] * nudge });
       }}
     >
-      <span className="razor-plan-tag">
-        Plan played
+      <span className={`${className}-tag razor-card-tag`}>
+        {label}
         {/* Grip: six dots, the usual "drag me" sign. */}
         <svg className="razor-plan-grip" width="10" height="14" viewBox="0 0 10 14" aria-hidden="true">
           {[0, 1, 2].flatMap((r) => [0, 1].map((c) => <circle key={`${r}${c}`} cx={2 + c * 6} cy={2 + r * 5} r={1.4} fill="currentColor" />))}
         </svg>
       </span>
-      {lines}
+      {children}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useColors } from "../colors";
-import type { OverlayKey } from "../theme";
+import { theme, type OverlayKey } from "../theme";
 
 /**
  * Colour key under the board: one swatch per colour the board can show, listing only overlays
@@ -23,6 +23,13 @@ export function Legend({ on }: { on: Record<OverlayKey, boolean> }) {
         stroke={color} strokeWidth={1.5} strokeDasharray={dashed ? "3 2" : undefined} />
     </svg>
   );
+  // Only-move swatch: a light square on the board's blue with the black frame, as on the board.
+  const framed = (
+    <svg width={S} height={S} aria-hidden="true">
+      <rect x={0.5} y={0.5} width={S - 1} height={S - 1} rx={2} fill={c.squareDark} />
+      <rect x={2} y={2} width={S - 4} height={S - 4} fill={c.spotlight} fillOpacity={theme.overlay.spotlightTint} stroke={c.spotlightEdge} strokeWidth={2} />
+    </svg>
+  );
   const ring = (color: string) => (
     <svg width={S} height={S} aria-hidden="true">
       <circle cx={S / 2} cy={S / 2} r={S / 2 - 2} fill="none" stroke={color} strokeWidth={1.75} />
@@ -31,13 +38,15 @@ export function Legend({ on }: { on: Record<OverlayKey, boolean> }) {
 
   const items: { key: string; swatch: ReactNode; label: string; show: boolean }[] = [
     { key: "last", swatch: fill(c.lastMove, 0.8), label: "Last move", show: true },
+    { key: "only", swatch: framed, label: "Only move", show: on.spotlight || on.broadcast },
     { key: "danger", swatch: fill(c.alarm), label: "Danger / threat", show: on.danger || on.threat },
-    { key: "hanging", swatch: fill(c.hanging), label: "Hanging piece", show: on.danger },
     { key: "tw", swatch: ring(c.targetWhite), label: "White weakness", show: on.targets },
     { key: "tb", swatch: ring(c.targetBlack), label: "Black weakness", show: on.targets },
     // Shape key for squares: neutral ink so it reads for either colour.
     { key: "hole", swatch: square(c.muted, true), label: "Hole", show: on.targets },
     { key: "outpost", swatch: square(c.muted, false), label: "Outpost", show: on.targets },
+    { key: "passed", swatch: ring(c.passer), label: "Passed pawn", show: on.endgame },
+    { key: "sacrifice", swatch: ring(c.sacrifice), label: "Sacrifice", show: on.sacrifice },
     { key: "plan", swatch: fill(c.plan), label: "Plan played", show: on.opening },
   ];
 

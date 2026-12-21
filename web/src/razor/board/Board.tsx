@@ -21,6 +21,10 @@ export interface BoardLayers {
   labels?: ReactNode;
   /** Opening plan played: rings from the move's square, drawn on top of everything. */
   plan?: ReactNode;
+  dangerLabels?: ReactNode;
+  sacrifice?: ReactNode;
+  /** Passed pawns: arrows to the queening square, over the pieces. */
+  passed?: ReactNode;
   /** Words for the target flashes, over the pieces but under the threat and spotlight. */
   targetLabels?: ReactNode;
 }
@@ -104,12 +108,15 @@ export function Board({ fen, orientation = "w", layers = {}, lastMoveUci, animat
         })}
       </g>
       <g className="layer-target-pawns">{layers.targetPawns}</g>
+      <g className="layer-passed">{layers.passed}</g>
       {/* Target words under the threat: the threat pill is the more urgent read. */}
       <g className="layer-target-labels">{layers.targetLabels}</g>
+      <g className="layer-danger-labels">{layers.dangerLabels}</g>
       <g className="layer-threat">{layers.threat}</g>
       <g className="layer-spotlight">{layers.spotlight}</g>
       <g className="layer-labels">{layers.labels}</g>
       <g className="layer-plan">{layers.plan}</g>
+      <g className="layer-sacrifice">{layers.sacrifice}</g>
     </svg>
   );
 }

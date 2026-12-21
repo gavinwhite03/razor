@@ -6,12 +6,14 @@ import { anim } from "./anim";
 import { PillLabel } from "./PillLabel";
 
 /**
- * "Only move" spotlight (HANDOFF 9.2): dims the whole board except the moving piece's square
- * and its destination, using an SVG mask (white = dimmed, black = cut-out hole).
+ * "Only move" spotlight (HANDOFF 9.2): picks out the one move that holds, the moving piece's
+ * square and its destination, with a white tint and a black outline (neutral, so it reads on
+ * both square colours and does not compete with the coloured marks). The rest of the board is left
+ * as it is (it used to be dimmed, which darkened the whole board).
  * The label pill ("1 move holds") is drawn by SpotlightLabel in the top labels layer.
  *
  * Entrance ("focus in", timings in theme.anim.spotlight, keyframes in razor.css):
- *   1. the dim fades in while two rings CLOSE IN on the destination square, like a camera
+ *   1. the tint fades in while two rings CLOSE IN on the destination square, like a camera
  *      focusing (the mirror image of the out-of-book ripple, which spreads outward);
  *   2. once the rings land, the outlines trace round the origin, then the destination;
  *   3. the label pill drops in from above (SpotlightLabel).
@@ -21,20 +23,14 @@ export function Spotlight({ ply }: { ply: Ply }) {
   const t = theme.anim.spotlight;
   const holes = uciSquares(ply.best_move.uci);
   const o = theme.overlay.spotlightOutline;
-  const dim = 1 - theme.motion.spotlightDimOpacity; // overlay alpha that leaves 35% brightness
   const dest = squareXY(holes[1]);
   return (
     <g aria-hidden="true">
-      <defs>
-        <mask id="razor-spotlight-mask">
-          <rect x={0} y={0} width={BOARD} height={BOARD} fill="white" />
-          {holes.map((sq) => {
-            const { x, y } = squareXY(sq);
-            return <rect key={sq} x={x} y={y} width={SQUARE} height={SQUARE} fill="black" />;
-          })}
-        </mask>
-      </defs>
-      <rect className="razor-fade" x={0} y={0} width={BOARD} height={BOARD} fill={c.bg} opacity={dim} mask="url(#razor-spotlight-mask)" />
+      {/* Tint on the two squares only. */}
+      {holes.map((sq) => {
+        const { x, y } = squareXY(sq);
+        return <rect key={`t${sq}`} className="razor-fade" x={x} y={y} width={SQUARE} height={SQUARE} fill={c.spotlight} opacity={theme.overlay.spotlightTint} />;
+      })}
       {/* 1. Converging rings: start convergeScale x the square's size and shrink onto it. */}
       {[0, 1].map((i) => (
         <circle
@@ -63,7 +59,7 @@ export function Spotlight({ ply }: { ply: Ply }) {
             height={SQUARE - o}
             pathLength={1}
             fill="none"
-            stroke={c.boardInk}
+            stroke={c.spotlightEdge}
             strokeWidth={o}
           />
         );

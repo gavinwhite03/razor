@@ -221,6 +221,61 @@
               "minimum": 0
             }
           }
+        },
+        "opening_stats": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "ply",
+            "games",
+            "white",
+            "draws",
+            "black",
+            "share"
+          ],
+          "description": "How the game's named opening fares at master level (Lichess masters explorer), at the position where the opening got its final name. Optional: null or absent when the explorer was not used.",
+          "properties": {
+            "ply": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Position index (plies played) where the opening got its final name."
+            },
+            "games": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Master games that reached that position."
+            },
+            "white": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Percent of those games White won."
+            },
+            "draws": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Percent drawn."
+            },
+            "black": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Percent Black won."
+            },
+            "share": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Percent of master games from the position before that chose this move (how popular the choice is); null at the start position."
+            }
+          }
         }
       }
     },

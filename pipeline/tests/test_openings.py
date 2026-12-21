@@ -52,3 +52,22 @@ def test_book_exit_falls_back_when_offline(monkeypatch):
     ex = openings.book_exit(_moves("e4 e5"), named_exit=1)
     assert (ex.ply, ex.source) == (1, "named_lines")
     assert openings.book_exit(_moves("e4 e5"), named_exit=1, use_explorer=False).source == "named_lines"
+
+
+def test_opening_stats_from_masters_counts(monkeypatch):
+    # Before the naming move 1000 games, after it 400: White wins 160, draws 140, Black 100.
+    counts = iter([{"white": 500, "draws": 300, "black": 200}, {"white": 160, "draws": 140, "black": 100}])
+    monkeypatch.setattr(openings, "_masters_stats", lambda board: next(counts))
+    moves = _moves("e4 d6 d4 Nf6 Nc3 g6")
+    stats = openings.opening_stats(moves, openings.track(moves).by_position)
+    assert stats is not None and stats["games"] == 400
+    assert (stats["white"], stats["draws"], stats["black"], stats["share"]) == (40.0, 35.0, 25.0, 40.0)
+
+
+def test_opening_stats_none_when_explorer_down(monkeypatch):
+    def boom(board):
+        raise OSError("offline")
+
+    monkeypatch.setattr(openings, "_masters_stats", boom)
+    moves = _moves("e4 e5")
+    assert openings.opening_stats(moves, openings.track(moves).by_position) is None

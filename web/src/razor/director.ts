@@ -1,4 +1,3 @@
-import { parsePlacement } from "./board/fen";
 import { SPOTLIGHT_LABELS, theme } from "./theme";
 import { threatKind } from "./board/threatKind";
 import type { GameAnalysis, Ply } from "./types/gameAnalysis";
@@ -14,20 +13,17 @@ import type { GameAnalysis, Ply } from "./types/gameAnalysis";
  *   2. threat    - passing would hand the opponent a big gain (>= broadcast.threatMinGain)
  *   3. danger    - one king's zone is under real pressure (summed danger >= broadcast.dangerMin);
  *                  only that king's zone is washed
- *   4. hanging   - a knight, bishop, rook or queen is en prise (pawns are left out: too common)
  *
  * Fatigue: once one story has run for `broadcast.fatigue` positions in a row, any OTHER story
  * that qualifies takes over (a broadcast cuts away instead of repeating the same graphic).
  * The picks are computed once for the whole game, so scrubbing back and forth is consistent.
  */
-export type StoryKind = "book" | "spotlight" | "threat" | "danger" | "hanging";
+export type StoryKind = "book" | "spotlight" | "threat" | "danger";
 
 export interface Story {
   kind: StoryKind;
   /** danger: whose king zone to wash. */
   side?: "w" | "b";
-  /** hanging: the non-pawn hanging squares. */
-  squares?: string[];
 }
 
 export type Rating = (typeof theme.findability.ratings)[number];
@@ -53,14 +49,6 @@ export function candidates(ply: Ply, rating: Rating, lastUci: string | null = nu
   const sum = (side: "w" | "b") => ply.danger[side].reduce((t, d) => t + d.v, 0);
   const worst: "w" | "b" = sum("w") >= sum("b") ? "w" : "b";
   if (sum(worst) >= b.dangerMin) out.push({ kind: "danger", side: worst });
-
-  const pawnSquares = new Set(
-    parsePlacement(ply.fen)
-      .filter((p) => p.piece === "P" || p.piece === "p")
-      .map((p) => p.square),
-  );
-  const pieces = ply.hanging.filter((sq) => !pawnSquares.has(sq));
-  if (pieces.length) out.push({ kind: "hanging", squares: pieces });
   return out;
 }
 

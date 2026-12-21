@@ -184,9 +184,52 @@
 .razor-guide-side li.is-played::marker { color: var(--r-calm); }
 .razor-played { font: 700 0.75rem var(--r-display); color: var(--r-calm); white-space: nowrap; }
 
+/* Master-level stats in the Opening dropdown: popularity line, stacked results bar, key. */
+.razor-master-pop { margin: 10px 0 0; font: 500 0.875rem/1.5 var(--r-sans); }
+.razor-master-pop b { font: 800 0.9375rem var(--r-display); color: var(--r-calm); }
+.razor-results { display: flex; height: 18px; margin-top: 12px; border: var(--t-border) solid var(--t-ink); border-radius: 6px; overflow: hidden; }
+.razor-results .is-w, .razor-results-key .is-w { background: var(--r-piece-white); }
+.razor-results .is-d, .razor-results-key .is-d { background: #8A8F99; }
+.razor-results .is-b, .razor-results-key .is-b { background: #565663; } /* slate: black would vanish into the dark tile and the black outline */
+.razor-results span + span { border-left: 2px solid var(--t-ink); }
+.razor-results-key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font: 700 0.8125rem var(--r-display); }
+.razor-results-key span { display: inline-flex; align-items: center; gap: 6px; }
+.razor-results-key i { width: 11px; height: 11px; border: 1.5px solid var(--r-muted); border-radius: 3px; }
+
+/* Endgame panel (shares the guide's dropdown look). */
+.razor-style-tag.is-verdict { color: var(--t-ink); background: var(--r-passer); border-color: var(--t-ink); }
+.razor-passers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font: 500 0.875rem/1.4 var(--r-sans); }
+.razor-passers li { display: flex; align-items: center; gap: 10px; }
+.razor-passers b { font: 800 0.9375rem var(--r-display); color: var(--r-passer); min-width: 2.2em; }
+.razor-passers li.is-near span:last-child::after { content: " · close to queening"; color: var(--r-passer); font-weight: 700; }
+.razor-passers .razor-dot { width: 12px; height: 12px; border-width: 1.5px; }
+.razor-endgame-why { margin: 10px 0 0; font: 500 0.875rem/1.5 var(--r-sans); }
+.razor-endgame-how { margin: 10px 0 0; padding-left: 20px; font: 500 0.875rem/1.5 var(--r-sans); }
+.razor-endgame-how li + li { margin-top: 6px; }
+/* The step the position has reached in a mating technique. */
+.razor-endgame-how li.is-now { color: var(--r-ink); font-weight: 700; }
+.razor-endgame-how li.is-now::marker { color: var(--r-passer); }
+.razor-endgame-how li:not(.is-now) { color: var(--r-muted); }
+.razor-endgame-how:not(:has(.is-now)) li { color: var(--r-ink); }
+
 /* "Plan played" banner over the board: a yellow sticker that pops in at the board's centre,
    holds and fades (razor-plan, ends invisible). The stage is the positioning box for it. */
 .razor-board-stage { position: relative; flex: 1; min-width: 0; }
+
+/* Move header above the board: a blue sticker with the move number, then who played what. */
+.razor-board-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+.razor-move-badge {
+  font: 800 1.125rem/1 var(--r-display); color: var(--t-ink); background: var(--r-calm);
+  border: var(--t-border) solid var(--t-ink); border-radius: 8px; padding: 6px 12px;
+  box-shadow: calc(var(--t-shadow) / 2) calc(var(--t-shadow) / 2) 0 var(--t-tile-shadow);
+  font-variant-numeric: tabular-nums;
+}
+.razor-board-head-move { display: inline-flex; align-items: center; gap: 8px; font: 600 1rem var(--r-display); }
+.razor-board-head-move b { font-weight: 800; }
+.razor-board-head-ply { margin-left: auto; font: 600 0.75rem var(--r-sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--r-muted); font-variant-numeric: tabular-nums; }
+/* Paused: which of the move's animations is on the board. */
+.razor-phase-pick { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.razor-phase-pick .razor-eyebrow { margin-right: 4px; }
 
 /* Colour key under the board, lined up with the board (past the eval bar). */
 .razor-legend {
@@ -253,6 +296,51 @@
 .razor-plan-grip { opacity: 0.6; }
 .razor-anim-plan .razor-plan-grip { display: none; }
 
+/* Major sacrifice banner: like the plan banner but red, and it lands harder: it drops in from
+   too big, shakes once, holds, and fades. Paused it stays up, still (is-still). */
+.razor-sac {
+  position: absolute; top: 50%; left: 50%; z-index: 3; max-width: 84%; pointer-events: none;
+  display: flex; flex-direction: column; gap: 6px; padding: 12px 16px;
+  background: var(--r-sacrifice); color: var(--r-plan-text);
+  border: var(--t-border) solid var(--t-ink); border-radius: calc(var(--t-radius) - 6px);
+  box-shadow: var(--t-shadow) var(--t-shadow) 0 var(--t-ink);
+}
+/* Paused: a draggable card, like the plan card. */
+.razor .razor-sac.is-card {
+  pointer-events: auto; z-index: 21; cursor: grab; touch-action: none; user-select: none;
+  animation: razor-fade var(--r-dur) var(--r-ease) both;
+}
+.razor .razor-sac.is-card:active { cursor: grabbing; }
+.razor .razor-sac.is-card:focus-visible { outline: 3px solid var(--r-calm); outline-offset: 3px; }
+.razor-card-tag { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.razor-sac-tag { font: 900 1.25rem/1 var(--r-display); letter-spacing: 0.02em; text-transform: uppercase; }
+.razor-sac-line { margin: 0; display: flex; align-items: center; gap: 8px; font: 700 0.9375rem/1.3 var(--r-display); }
+.razor-sac-line b { font-weight: 800; }
+.razor-anim-sac { animation: razor-sac var(--dur) var(--r-ease) var(--delay) both; }
+@keyframes razor-sac {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(1.6) rotate(-4deg); }
+  7%   { opacity: 1; transform: translate(-50%, -50%) scale(0.94) rotate(1deg); }
+  10%  { transform: translate(calc(-50% - 6px), -50%) scale(1) rotate(-1deg); }
+  13%  { transform: translate(calc(-50% + 5px), -50%) scale(1) rotate(0.5deg); }
+  16%  { transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+  88%  { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.96); }
+}
+/* Burst on the square: rays flare out, shock rings ripple away (overlays/Sacrifice.tsx). */
+.razor-sac-rays { animation: razor-sac-rays var(--dur) ease-out var(--delay) both; }
+@keyframes razor-sac-rays {
+  0%   { opacity: 0; transform: scale(0.4); }
+  25%  { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.35); }
+}
+.razor-sac-ring { animation: razor-sac-ring var(--dur) ease-out var(--delay) both; }
+@keyframes razor-sac-ring {
+  0%   { opacity: 0.95; transform: scale(0.6); }
+  100% { opacity: 0; transform: scale(2.6); }
+}
+.razor-reduced .razor-sac-rays, .razor-reduced .razor-sac-ring { display: none; }
+.razor-reduced .razor-anim-sac { animation: none; transform: translate(-50%, -50%); }
+
 /* Paused: marks that flash and fade while playing stay on the board, fully shown. */
 .razor .razor-frozen .razor-anim-flash { animation: none; opacity: 1; transform: none; }
 
@@ -265,8 +353,9 @@
 .razor-tiles .razor-segmented button[aria-pressed="true"] { background: var(--r-calm); color: var(--t-ink); }
 
 /* Targets notes below the board: a terse tag in notation, then the explanation. */
-.razor-notes { margin: 18px 0 0; display: flex; flex-direction: column; gap: 12px; max-width: var(--r-board); }
-.razor-note { display: grid; grid-template-columns: 7.5em 1fr; gap: 12px; align-items: baseline; margin: 0; }
+/* Each note is a tile, like the guide's cards; right padding leaves room for the tile shadow. */
+.razor-notes { display: flex; flex-direction: column; gap: 12px; } /* inside the Targets dropdown body */
+.razor-note { display: grid; grid-template-columns: 7.5em 1fr; gap: 12px; align-items: baseline; margin: 0; padding: 12px 14px; }
 /* The tag is chess notation ("d6 backward"), so it is never uppercased; only the muted labels are. */
 .razor-note-tag { display: inline-flex; align-items: center; gap: 7px; font: 600 0.8125rem var(--r-sans); font-variant-numeric: tabular-nums; }
 .razor-note-tag .razor-dot { width: 11px; height: 11px; border: 1.5px solid currentColor; border-radius: 3px; }
@@ -308,6 +397,9 @@
 .razor-opening { margin: 6px 0 0; font-size: 0.8125rem; color: var(--r-muted); }
 .razor-eco { font-variant-numeric: tabular-nums; letter-spacing: 0.06em; color: var(--r-ink); margin-right: 4px; }
 .razor-book-tag { color: var(--r-ink); }
+.razor-track-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 14px 0 6px; }
+.razor-track-title { margin: 0; font: 800 1rem/1.2 var(--r-display); }
+.razor-track-key { font: 600 0.75rem var(--r-sans); color: var(--r-muted); }
 .razor-track { width: 100%; min-width: 0; overflow: hidden; cursor: pointer; touch-action: none; border-radius: 4px; }
 .razor-track svg { display: block; }
 
@@ -362,7 +454,7 @@
   to   { stroke-dashoffset: 0; }
 }
 
-/* Shape growing from its centre (hanging square, arrowhead). */
+/* Shape growing from its centre (arrowhead). */
 .razor-anim-pop { animation: razor-pop var(--dur) var(--r-ease) var(--delay) both; }
 @keyframes razor-pop {
   from { transform: scale(0.45); opacity: 0; }

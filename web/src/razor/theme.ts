@@ -25,11 +25,10 @@ export const theme = {
     dangerMaxOpacity: 0.75, // danger wash opacity at v = 1
     lastMoveOpacity: 0.4,
     threatWidth: 7,
-    hangingOpacity: 0.9, // deep red square under a hanging piece
-    hangingBorder: 3, // inset border in the alarm colour (board units)
     bookOutline: 2.5, // outline round the out-of-book move's squares (board units)
     bookRing: 2, // ripple ring stroke (board units)
-    spotlightOutline: 2.5, // outline round the spotlight's squares (board units)
+    spotlightOutline: 5, // outline round the spotlight's squares (board units)
+    spotlightTint: 0.35, // fill opacity on the spotlight's two squares (the board is not dimmed)
     targetInset: 5, // weak-square outline sits this far inside the square (board units)
     targetOutline: 2.5, // weak-square outline and pawn crosshair stroke (board units)
     targetDash: "6 5", // a plain hole is dashed; an outpost (enemy pawn guards it) is solid
@@ -41,6 +40,34 @@ export const theme = {
   // Eval bar beside the board (overlays/EvalBar.tsx). k and cpClamp mirror the pipeline's
   // config.WINPROB_K and CP_CLAMP so the win% stored per position converts back to the same score.
   evalBar: { k: 0.00368208, cpClamp: 1000, width: 26 },
+  // Major sacrifices (board/sacrifice.ts).
+  sacrifice: {
+    minLoss: 2, // material given, net, in points: 2 = the exchange (rook for a minor piece) or more
+    minWin: 35, // the sacrificing side's win% after the move must be at least this (not just losing)
+    settleCaptures: 4, // captures in a row that answer the move, counted before material is read
+  },
+  // Endgame read (board/endgame.ts). Material counts non-pawn pieces on the board, both sides
+  // (N/B 3, R 5, Q 9; a full set is 62).
+  endgame: {
+    endgameMaterial: 26, // at or below: an endgame (e.g. rook + minor piece each = 16)
+    transitionMaterial: 40, // between: heading for one, trades decide which
+    winningPct: 85, // win% at or above (or 100 minus it, for Black) counts as winning
+    tradeEdge: 2, // material lead (pawn units) before "trades help X" is worth saying
+    advancedToGo: 3, // a passed pawn this close to queening is flagged as dangerous
+    compensationPct: 45, // side up material but below this win%: the other side has compensation
+    settleCaptures: 4, // material is read after at most this many captures in a row (mid-exchange)
+  },
+  // Master-level opening stats (meta.opening_stats, Lichess masters explorer). The baseline is
+  // the explorer's start position, all master games: 2,997,412 games, White 32.0% / draws 44.9%
+  // / Black 23.1%, so White scores 54.4% (fetched December 2026).
+  openingStats: {
+    baselineWhiteScore: 54.4,
+    baselineDraws: 44.9,
+    scoreBand: 2, // within this many points of the baseline reads as "about average"
+    drawBand: 6, // draw rate this far above/below the baseline reads as drawish / decisive
+    rareShare: 10, // under this share of master games from the position before: a rare choice
+    mainShare: 40, // over this: the main choice
+  },
   // Opening guide (openings/): when it folds into a dropdown, and how long plans are tracked.
   openingGuide: {
     // Open while the opening is still the story: up to this position index (ply), or until the
@@ -81,6 +108,7 @@ export const theme = {
   broadcast: {
     threatMinGain: 25, // opponent win% gain that makes a threat worth the screen (data keeps >= 15)
     dangerMin: 0.75, // summed king-zone danger (0-1 per square) that makes a king "exposed"
+    dangerLabelMin: 0.4, // below this summed danger the wash gets no words (a light brush only)
     fatigue: 2, // after this many positions in a row of one story, cut to another if one qualifies
   },
   // Entrance animations for board overlays (keyframes in razor.css, "Entrance animations").
@@ -91,7 +119,6 @@ export const theme = {
     spotlight: { convergeMs: 520, convergeStaggerMs: 120, convergeScale: 2.8, traceDelayMs: 380, traceMs: 360, traceStaggerMs: 120, pillDelayMs: 420, pillMs: 300 },
     threat: { drawMs: 380, headDelayMs: 330, headMs: 220, pulseDelayMs: 380, pulseMs: 600, pulseScale: 1.9, pillDelayMs: 300, pillMs: 300 },
     danger: { pulseMs: 700, pulseScale: 3.2, ringStepMs: 90, washMs: 360 },
-    hanging: { popMs: 300, traceDelayMs: 160, traceMs: 360, staggerMs: 140 },
     // Targets: the mark flashes in, holds and fades (flashMs in all), and its written note rises
     // in below the board at noteDelayMs, as the mark starts to fade: the board hands over to text.
     // flashMs: mark + its word pill on the board; the note below rises in as they fade.
@@ -99,12 +126,12 @@ export const theme = {
     // "Plan played" banner over the board (fits inside the autoplay hold at that position) and
     // rings rippling out from the move's square.
     // bannerMs is just under the hold there (playback.animationHoldMs).
+    sacrifice: { bannerMs: 4800, burstMs: 1100, ringStaggerMs: 260, rays: 10 },
     plan: { bannerMs: 4800, ringMs: 900, ringStaggerMs: 220, ringScale: 2.4, keyNudge: 24 },
   },
   motion: {
     durationMs: 300, // 250-400ms ease-out, nothing bouncy
     easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-    spotlightDimOpacity: 0.35, // board brightness outside the spotlight
   },
   clock: {
     lowFraction: 0.1, // ring turns red under 10% of base time...
@@ -140,7 +167,6 @@ export interface Palette {
   boardInk: string; // coordinates, spotlight outline and defence lines drawn ON the board
   lastMove: string; // tint on the last move's squares
   boardPill: string; // in-board label pills ("1 move holds", "Threat" uses alarm)
-  hanging: string; // deep red fill under hanging pieces
   // Stat tiles. The accent tile is always `calm`; everything else is neutral.
   tileCard: string; // outer card
   tilePaper: string; // inner panel
@@ -153,7 +179,11 @@ export interface Palette {
   // in White's camp (Black aims at them) and in Black's camp (White aims at them).
   targetWhite: string;
   targetBlack: string;
+  passer: string; // passed pawns: arrow to the queening square (a strength, not a weakness)
   plan: string; // "Plan played" banner over the board, and its rings
+  sacrifice: string; // major sacrifice: banner, burst on the square
+  spotlight: string; // only-move spotlight: tint on its two squares
+  spotlightEdge: string; // and their outline
   planText: string;
   alarm: string; // the ONE alarm colour: danger, threats, razor-sharp stretches on the track
   calm: string; // White's side of the win bar, defence edges, last move
@@ -174,7 +204,6 @@ export const palettes: Record<"light" | "dark", Palette> = {
     boardInk: "#1B1B1B",
     lastMove: "#2E5E8C",
     boardPill: "#1B1B1B",
-    hanging: "#8E0B20",
     tileCard: "#F3EBDC",
     tilePaper: "#FDF9F0",
     tileFill: "#1B1B1B",
@@ -184,7 +213,11 @@ export const palettes: Record<"light" | "dark", Palette> = {
     tileCardShadow: "#141414",
     targetWhite: "#B45309",
     targetBlack: "#7C3AED",
+    passer: "#15803D",
     plan: "#F4D35E",
+    sacrifice: "#E11D48",
+    spotlight: "#FFFFFF",
+    spotlightEdge: "#111111",
     planText: "#141414",
     alarm: "#C8102E",
     calm: "#2E5E8C",
@@ -204,7 +237,6 @@ export const palettes: Record<"light" | "dark", Palette> = {
     boardInk: "#16273A",
     lastMove: "#F4D35E", // warm tint: blue would vanish on a blue board
     boardPill: "#141414",
-    hanging: "#A3122B",
     // Dark stickers: black outlines read against the raised card colours, and the cards' own
     // hard shadow is the calm blue, since a black shadow would vanish on the near-black page.
     tileCard: "#1A1A1F",
@@ -218,7 +250,11 @@ export const palettes: Record<"light" | "dark", Palette> = {
     targetWhite: "#FF9E3D",
     targetBlack: "#C38BFF",
     // Warm yellow sticker: the one thing on the board that is neither blue nor a target colour.
+    passer: "#5BE0A0", // mint green: apart from the blue board, both target colours and the yellow plan
     plan: "#FFD95A",
+    sacrifice: "#FF4D6D", // hot pink-red: apart from the danger wash's darker red
+    spotlight: "#FFFFFF", // white tint, black frame: neutral, apart from every coloured mark
+    spotlightEdge: "#111111",
     planText: "#141414",
     alarm: "#F0384F", // brighter than the light-mode red so it reads on near-black
     calm: "#6EA2D6", // lighter blue for the same reason
@@ -230,7 +266,7 @@ export const palettes: Record<"light" | "dark", Palette> = {
  * Overlay toggles (HANDOFF 9.2). Clocks are automatic when present, so not a toggle. Targets is
  * a standing layer rather than a director story, so its chip stays visible in Broadcast mode.
  */
-export type OverlayKey = "broadcast" | "winBar" | "sharpness" | "spotlight" | "book" | "findability" | "danger" | "threat" | "targets" | "opening" | "evalBar";
+export type OverlayKey = "broadcast" | "winBar" | "sharpness" | "spotlight" | "book" | "findability" | "danger" | "threat" | "targets" | "opening" | "evalBar" | "endgame" | "sacrifice";
 
 /** Board overlays the broadcast director controls; their chips hide while Broadcast is on. */
 export const BOARD_OVERLAYS: OverlayKey[] = ["spotlight", "book", "danger", "threat"];
@@ -247,6 +283,8 @@ export const OVERLAYS: { key: OverlayKey; label: string; defaultOn: boolean }[] 
   { key: "threat", label: "Threat", defaultOn: true },
   { key: "targets", label: "Targets", defaultOn: true },
   { key: "opening", label: "Opening", defaultOn: true },
+  { key: "endgame", label: "Endgame", defaultOn: true },
+  { key: "sacrifice", label: "Sacrifices", defaultOn: true },
 ];
 
 export const SPOTLIGHT_LABELS = ["1 winning move", "1 move holds"];

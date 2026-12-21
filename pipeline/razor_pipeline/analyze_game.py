@@ -373,6 +373,7 @@ def analyze_game(
             "final_win_white": round(final["win_white"], 1),
             "opening": opening_info["final"],
             "book_exit": opening_info["book_exit"],
+            "opening_stats": opening_info["opening_stats"],
         },
         "plies": plies,
         "turning_points": metrics.turning_points(win_white_by_position),
@@ -392,6 +393,7 @@ def opening_meta(moves: list[chess.Move], use_explorer: bool) -> dict[str, Any]:
         "by_position": [js(o) for o in track.by_position],
         "final": js(track.by_position[-1]),
         "book_exit": {"ply": exit_.ply, "source": exit_.source, "master_games": exit_.games},
+        "opening_stats": openings.opening_stats(moves, track.by_position) if use_explorer else None,
     }
 
 
