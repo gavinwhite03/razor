@@ -31,6 +31,7 @@ export function Legend({ on }: { on: Record<OverlayKey, boolean> }) {
 
   const items: { key: string; swatch: ReactNode; label: string; show: boolean }[] = [
     { key: "last", swatch: fill(c.lastMove, 0.8), label: "Last move", show: true },
+    { key: "only", swatch: fill(c.spotlight, 0.8), label: "Only move", show: on.spotlight || on.broadcast },
     { key: "danger", swatch: fill(c.alarm), label: "Danger / threat", show: on.danger || on.threat },
     { key: "hanging", swatch: fill(c.hanging), label: "Hanging piece", show: on.danger },
     { key: "tw", swatch: ring(c.targetWhite), label: "White weakness", show: on.targets },

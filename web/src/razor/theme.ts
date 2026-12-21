@@ -29,7 +29,8 @@ export const theme = {
     hangingBorder: 3, // inset border in the alarm colour (board units)
     bookOutline: 2.5, // outline round the out-of-book move's squares (board units)
     bookRing: 2, // ripple ring stroke (board units)
-    spotlightOutline: 2.5, // outline round the spotlight's squares (board units)
+    spotlightOutline: 5, // outline round the spotlight's squares (board units)
+    spotlightTint: 0.38, // fill opacity on the spotlight's two squares (the board is not dimmed)
     targetInset: 5, // weak-square outline sits this far inside the square (board units)
     targetOutline: 2.5, // weak-square outline and pawn crosshair stroke (board units)
     targetDash: "6 5", // a plain hole is dashed; an outpost (enemy pawn guards it) is solid
@@ -133,7 +134,6 @@ export const theme = {
   motion: {
     durationMs: 300, // 250-400ms ease-out, nothing bouncy
     easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-    spotlightDimOpacity: 0.35, // board brightness outside the spotlight
   },
   clock: {
     lowFraction: 0.1, // ring turns red under 10% of base time...
@@ -185,6 +185,7 @@ export interface Palette {
   passer: string; // passed pawns: arrow to the queening square (a strength, not a weakness)
   plan: string; // "Plan played" banner over the board, and its rings
   sacrifice: string; // major sacrifice: banner, burst on the square
+  spotlight: string; // only-move spotlight: tint and outline on its two squares
   planText: string;
   alarm: string; // the ONE alarm colour: danger, threats, razor-sharp stretches on the track
   calm: string; // White's side of the win bar, defence edges, last move
@@ -218,6 +219,7 @@ export const palettes: Record<"light" | "dark", Palette> = {
     passer: "#15803D",
     plan: "#F4D35E",
     sacrifice: "#E11D48",
+    spotlight: "#0EA5A4", // teal: apart from the blue board squares and the other marks
     planText: "#141414",
     alarm: "#C8102E",
     calm: "#2E5E8C",
@@ -254,6 +256,7 @@ export const palettes: Record<"light" | "dark", Palette> = {
     passer: "#5BE0A0", // mint green: apart from the blue board, both target colours and the yellow plan
     plan: "#FFD95A",
     sacrifice: "#FF4D6D", // hot pink-red: apart from the danger wash's darker red
+    spotlight: "#2DE2E6", // cyan: reads on both board square colours, apart from the other marks
     planText: "#141414",
     alarm: "#F0384F", // brighter than the light-mode red so it reads on near-black
     calm: "#6EA2D6", // lighter blue for the same reason
