@@ -254,3 +254,19 @@ def test_analysis_failures_become_job_errors(tmp_path):
         body = wait(client, client.post("/analyze", json={"url": f"lichess.org/{GAME_ID}"}).json()["job_id"])
     assert body["status"] == "error" and "/secret" not in body["error"]
     assert not (tmp_path / f"{GAME_ID}.json").exists()  # failures are not cached
+
+
+def test_locked_maia_forwards_everything_the_pipeline_calls():
+    # analyze_game calls maia.human_stats; the API's thread-safe wrapper must expose it too.
+    from app.analyzer import _LockedMaia
+
+    class FakeMaia:
+        def findability(self, fen, good):
+            return {"2000": 0.5}
+
+        def human_stats(self, fen, good, sweep, player=None):
+            return {"findability": {"2000": 0.5}, "player": player}
+
+    locked = _LockedMaia(FakeMaia())
+    assert locked.findability("fen", []) == {"2000": 0.5}
+    assert locked.human_stats("fen", [], {}, (1500, 1600)) == {"findability": {"2000": 0.5}, "player": (1500, 1600)}

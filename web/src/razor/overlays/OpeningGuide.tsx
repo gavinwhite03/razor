@@ -61,7 +61,7 @@ export function OpeningGuide({
       <Drop
         id={`${id}-opening`}
         label={`Opening: ${opening.name}`}
-        badge={opening.eco}
+        badge="OPN"
         title={family}
         extra={<span className="razor-style-tag" title="Reputation at master level">{guide.style}</span>}
         {...openingDrop}

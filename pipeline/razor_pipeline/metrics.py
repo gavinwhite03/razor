@@ -65,6 +65,68 @@ def sharpness(holds_count: int, n: int) -> float:
     return 100.0 * (1 - math.log(holds_count) / math.log(n))
 
 
+def expected_loss(sweep: dict[str, float], probs: dict[str, float]) -> float:
+    """Mover win% a player gives away here on average (0-100).
+
+    ``sweep``: mover win% after each legal move; ``probs``: the chance a player picks each move
+    (Maia-2 at some rating). Each move costs its drop from the best, less LOSS_FLOOR (near-equal
+    moves cost nothing); the probabilities are renormalised over the legal moves in ``sweep``.
+    Unlike the holds count this weighs HOW MUCH a slip costs and HOW LIKELY it is: an obvious
+    recapture scores near 0 even though every other move loses, a quiet only-move that the
+    natural moves miss scores high.
+    """
+    if not sweep:
+        return 0.0
+    best = max(sweep.values())
+    weights = {u: max(0.0, probs.get(u, 0.0)) for u in sweep}
+    total = sum(weights.values())
+    if total <= 0:
+        return 0.0
+    return sum(w / total * max(0.0, best - sweep[u] - config.LOSS_FLOOR) for u, w in weights.items())
+
+
+def obvious_rating(
+    target: int,
+    target_probs: dict[str, float],
+    probs_by_rating: dict[int, dict[str, float]],
+    good: list[str],
+    sweep: dict[str, float] | None = None,
+) -> int | None:
+    """A lower rating to trust instead of ``target``, when the move is obvious to it; else None.
+
+    Maia-2 is less reliable in positions a strong player rarely reaches (a 2000 model plays a
+    Scholar's-mate Qxf7# only ~58% of the time, a 1200 model ~93%). A stronger player finds at
+    least what a weaker one finds when the answer is OBVIOUS to the weaker one, so a lower rating
+    r' replaces ``target`` when both hold:
+
+      * r''s single most likely move is a good move (it is the weaker player's first choice), and
+      * r' plays a good move more often than ``target`` does, and
+      * (given ``sweep``) r''s expected loss is no higher than ``target``'s: a weaker player whose
+        rare wrong moves are worse ones must not make the position look sharper.
+
+    The first condition keeps the cases where a weaker player only stumbles onto a good move by
+    playing more randomly (an unnatural sacrifice that experts walk past for the natural, losing
+    move): there the stronger model is the honest one. Among qualifying ratings the one that finds
+    a good move most often wins. ``probs_by_rating`` holds Maia probabilities for reference ratings;
+    only those below ``target`` are considered.
+    """
+    goods = set(good)
+
+    def found(p: dict[str, float]) -> float:
+        return sum(v for u, v in p.items() if u in goods)
+
+    target_loss = expected_loss(sweep, target_probs) if sweep else None
+    best_r, best_found = None, found(target_probs)
+    for r, p in sorted(probs_by_rating.items()):
+        if r >= target or not p:
+            continue
+        if target_loss is not None and expected_loss(sweep, p) > target_loss:
+            continue
+        if max(p, key=p.get) in goods and found(p) > best_found:
+            best_r, best_found = r, found(p)
+    return best_r
+
+
 def spotlight_label(s: MoveSpread) -> str | None:
     """Terse numeric label (HANDOFF 5.3), rules checked in order.
 

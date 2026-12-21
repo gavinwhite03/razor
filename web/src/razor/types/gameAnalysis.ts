@@ -131,6 +131,40 @@ export interface Ply {
    */
   played_drop: number;
   classification: "best" | "good" | "inaccuracy" | "mistake" | "blunder";
+  /**
+   * Expected loss: the mover win% a player at each reference rating gives away here on average (each move's drop from the best, less LOSS_FLOOR, weighted by Maia-2's chance of playing it). Drawn by the web app as Sharpness. Null without Maia; absent in older files.
+   */
+  expected_loss?: null | {
+    "1200": number;
+    "1600": number;
+    "2000": number;
+  };
+  /**
+   * Per reference rating: the lower rating whose numbers were used because the position is obvious to it (its first-choice move is a good move and it finds good moves more often; metrics.obvious_rating), else null. Absent in older files.
+   */
+  obvious_from?: null | {
+    "1200": 1200 | 1600 | 2000 | null;
+    "1600": 1200 | 1600 | 2000 | null;
+    "2000": 1200 | 1600 | 2000 | null;
+  };
+  /**
+   * A user's game: human odds and expected loss at the mover's own rating against the opponent's. Null for master games or when the rating is unknown. Absent in older files.
+   */
+  player_view?: null | {
+    /**
+     * The mover's own rating (unclamped; Maia clamps to 1100-2000).
+     */
+    rating: number;
+    /**
+     * Human odds at that rating against the opponent's rating; null with one legal move.
+     */
+    odds: number | null;
+    /**
+     * Expected loss at that rating (win% points).
+     */
+    loss: number;
+    obvious_from: 1200 | 1600 | 2000 | null;
+  };
   findability: Findability | null;
   /**
    * Sharpness look-ahead. From an only-move position, the engine's line is followed and the mover's consecutive only-moves are counted (moves with a single legal option are played through without counting). An only-move is the one move that holds; for a side that is winning (>= 70 win%), the one move that keeps it winning. length 0 means this is not an only-move position. san is the line up to the last only-move, opponent replies included.

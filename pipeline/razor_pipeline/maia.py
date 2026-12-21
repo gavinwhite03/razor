@@ -8,6 +8,8 @@ Weights (~280 MB per model) download from Google Drive on first use into pipelin
 
 from __future__ import annotations
 
+from typing import Any
+
 from . import config
 
 
@@ -32,6 +34,41 @@ class Maia:
             self._model, self._prepared, fen, clamp_elo(elo_self), clamp_elo(elo_oppo)
         )
         return probs
+
+    def human_stats(
+        self, fen: str, good: list[str], sweep: dict[str, float], player: tuple[int, int] | None = None
+    ) -> dict[str, Any]:
+        """Human odds and expected loss, from one Maia pass per reference rating (+1 for ``player``).
+
+        Returns (schema shapes):
+          findability / expected_loss / obvious_from: keyed "1200"/"1600"/"2000". When the
+            position is obvious to a lower rating (metrics.obvious_rating), that rating's move
+            distribution is used for both numbers and named in obvious_from (else null).
+          player: for a user's game, the same at the mover's own rating against the opponent's
+            ({rating, odds, loss, obvious_from}); None when ``player`` is None.
+        ``player`` is (mover rating, opponent rating), unclamped.
+        """
+        from . import metrics
+
+        probs = {r: self.move_probs(fen, r, r) for r in config.FINDABILITY_RATINGS}
+
+        def summarise(target: int, target_probs: dict[str, float]) -> tuple[float, float, int | None]:
+            src = metrics.obvious_rating(target, target_probs, probs, good, sweep)
+            use = probs[src] if src is not None else target_probs
+            odds = round(min(1.0, float(sum(use.get(u, 0.0) for u in good))), 4)
+            return odds, round(metrics.expected_loss(sweep, use), 2), src
+
+        out: dict[str, Any] = {"findability": {}, "expected_loss": {}, "obvious_from": {}, "player": None}
+        for r in config.FINDABILITY_RATINGS:
+            odds, loss, src = summarise(r, probs[r])
+            out["findability"][str(r)] = odds
+            out["expected_loss"][str(r)] = loss
+            out["obvious_from"][str(r)] = src
+        if player is not None:
+            own, opp = player
+            odds, loss, src = summarise(clamp_elo(own), self.move_probs(fen, own, opp))
+            out["player"] = {"rating": own, "odds": odds, "loss": loss, "obvious_from": src}
+        return out
 
     def findability(self, fen: str, good: list[str]) -> dict[str, float]:
         """Probability a human plays any of the ``good`` moves, per reference rating (schema shape).

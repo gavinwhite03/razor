@@ -110,7 +110,7 @@ export function TargetNotes({
         )}
         {note && opening && (
           <div className="razor-tile razor-note razor-note-opening">
-            <span className="razor-note-tag is-muted">{opening.eco}</span>
+            <span className="razor-note-tag is-muted" title={`ECO ${opening.eco}`}>OPN</span>
             <p>{note}</p>
           </div>
         )}

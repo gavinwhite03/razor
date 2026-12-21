@@ -67,6 +67,11 @@ FORCED_LINE_MAX = 12            # mover moves
 HOLD_MARGIN = 10.0              # win% points below best that still "holds"
 WIN_THRESHOLD = 70.0            # mover win% counted as "winning"
 SPOTLIGHT_MAX = 3               # show "{k} of {N} hold" up to this many
+# Expected loss (metrics.expected_loss): the win% a human at a reference rating gives away here on
+# average, weighting each move's drop from the best by Maia-2's probability of playing it. Drops
+# up to LOSS_FLOOR are engine noise between near-equal moves and count as nothing. This is what
+# the web app draws as Sharpness; the holds-based metrics.sharpness stays as a model feature.
+LOSS_FLOOR = 2.0                # win% points
 
 # --- 5.5 Move classification (mover win% drop) -------------------------------
 BLUNDER_DROP = 30.0

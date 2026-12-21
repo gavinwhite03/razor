@@ -30,7 +30,7 @@ import { PassedPawns } from "./overlays/PassedPawns";
 import { TileCard } from "./overlays/Tiles";
 import { WinBar } from "./overlays/WinBar";
 import { ColorContext } from "./colors";
-import { directGame, isSpotlight } from "./director";
+import { directGame, hasPlayerView, isSpotlight, type View } from "./director";
 import { sharpnessSeries } from "./charts/sharpness";
 import { findTargets, targetKey } from "./board/targets";
 import { BOARD_OVERLAYS, OVERLAYS, palettes, theme, type OverlayKey } from "./theme";
@@ -46,7 +46,6 @@ export interface RazorPlayerProps {
   colorScheme?: "light" | "dark";
 }
 
-type Rating = (typeof theme.findability.ratings)[number];
 
 /**
  * The Razor player (HANDOFF 9.2): board with overlays, side panel with player cards, win bar
@@ -80,13 +79,16 @@ export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaul
     ...defaultOverlays,
   }));
   const on = overlays;
-  const [rating, setRating] = useState<Rating>(theme.findability.defaultRating);
+  // A user's game defaults to the players' own ratings; a master game to the top reference rating.
+  const playerView = useMemo(() => hasPlayerView(plies), [plies]);
+  const [rating, setRating] = useState<View>(playerView ? "player" : theme.findability.defaultRating);
+  useEffect(() => setRating(playerView ? "player" : theme.findability.defaultRating), [playerView]);
 
   // Broadcast mode: the director picks at most one board story per position (director.ts).
   // Manual mode (Broadcast chip off): each board overlay shows whenever its data exists.
   // Picks depend on the Human odds rating: the spotlight only runs on only-moves that are hard to find.
   const picks = useMemo(() => directGame(analysis, rating), [analysis, rating]);
-  const sharpness = useMemo(() => sharpnessSeries(plies), [plies]);
+  const sharpness = useMemo(() => sharpnessSeries(plies, rating), [plies, rating]);
   const isSpot = useCallback(
     (i: number) => {
       if (on.broadcast) return picks[i]?.kind === "spotlight";
@@ -457,7 +459,7 @@ export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaul
           )}
           <div className="razor-cell razor-cell-labels">
             <TileCard badge="02" title="This position" frame={false}>
-            <LabelPanel ply={ply} sharpness={ply ? sharpness[index].value : null} showSpotlight={spotlight} showFindability={on.findability} rating={rating} onRating={setRating} />
+            <LabelPanel ply={ply} sharpness={ply ? sharpness[index].value : null} showSpotlight={spotlight} showFindability={on.findability} rating={rating} onRating={setRating} playerView={playerView} />
             </TileCard>
           </div>
           <div className="razor-cell razor-cell-chips">
@@ -480,7 +482,7 @@ export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaul
           </div>
           {opening && (
             <p className="razor-opening">
-              <span className="razor-eco">{opening.eco}</span> {opening.name}
+              <span className="razor-eco" title={`ECO ${opening.eco}`}>OPN</span> {opening.name}
               {outOfBook && <span className="razor-book-tag"> · Out of book</span>}
             </p>
           )}
@@ -488,10 +490,12 @@ export function RazorPlayer({ analysis, autoplay = false, initialPly = 0, defaul
           <div className="razor-track-head">
             <h3 className="razor-track-title">{on.sharpness ? "Sharpness across the game" : "Game timeline"}</h3>
             <span className="razor-track-key">
-              {on.sharpness ? "Taller = fewer moves hold · red = razor-sharp · click to jump" : "Click to jump to a move"}
+              {on.sharpness
+                ? "The harder the decision, the taller the graph · red = razor-sharp · click to jump"
+                : "Click to jump to a move"}
             </span>
           </div>
-          <SharpnessTrack analysis={analysis} index={index} onSeek={(i) => { pb.pause(); pb.setIndex(i); }} show={on.sharpness} />
+          <SharpnessTrack analysis={analysis} rating={rating} index={index} onSeek={(i) => { pb.pause(); pb.setIndex(i); }} show={on.sharpness} />
           <Controls pb={pb} hasTurningPoints={analysis.turning_points.length > 0} />
         </div>
       </div>

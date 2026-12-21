@@ -503,6 +503,146 @@
             "blunder"
           ]
         },
+        "expected_loss": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "1200",
+                "1600",
+                "2000"
+              ],
+              "properties": {
+                "1200": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "1600": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "2000": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              }
+            }
+          ],
+          "description": "Expected loss: the mover win% a player at each reference rating gives away here on average (each move's drop from the best, less LOSS_FLOOR, weighted by Maia-2's chance of playing it). Drawn by the web app as Sharpness. Null without Maia; absent in older files."
+        },
+        "obvious_from": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "1200",
+                "1600",
+                "2000"
+              ],
+              "properties": {
+                "1200": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "enum": [
+                    1200,
+                    1600,
+                    2000,
+                    null
+                  ]
+                },
+                "1600": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "enum": [
+                    1200,
+                    1600,
+                    2000,
+                    null
+                  ]
+                },
+                "2000": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "enum": [
+                    1200,
+                    1600,
+                    2000,
+                    null
+                  ]
+                }
+              }
+            }
+          ],
+          "description": "Per reference rating: the lower rating whose numbers were used because the position is obvious to it (its first-choice move is a good move and it finds good moves more often; metrics.obvious_rating), else null. Absent in older files."
+        },
+        "player_view": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "rating",
+                "odds",
+                "loss",
+                "obvious_from"
+              ],
+              "properties": {
+                "rating": {
+                  "type": "integer",
+                  "description": "The mover's own rating (unclamped; Maia clamps to 1100-2000)."
+                },
+                "odds": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "Human odds at that rating against the opponent's rating; null with one legal move."
+                },
+                "loss": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "description": "Expected loss at that rating (win% points)."
+                },
+                "obvious_from": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "enum": [
+                    1200,
+                    1600,
+                    2000,
+                    null
+                  ]
+                }
+              }
+            }
+          ],
+          "description": "A user's game: human odds and expected loss at the mover's own rating against the opponent's. Null for master games or when the rating is unknown. Absent in older files."
+        },
         "findability": {
           "oneOf": [
             {

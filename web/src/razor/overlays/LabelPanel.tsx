@@ -1,14 +1,15 @@
 import { SPOTLIGHT_LABELS, theme } from "../theme";
 import type { Ply } from "../types/gameAnalysis";
+import { obviousAt, oddsAt, type View } from "../director";
 import { CountUp } from "./Tiles";
-
-type Rating = (typeof theme.findability.ratings)[number];
 
 /**
  * The terse numeric labels for the current position (HANDOFF 5.3), as stat tiles: the move-count
  * label ("1 move holds", "3 of 34 hold") on a big tile, its number counting up, beside smaller
  * Sharpness (same value as the track) and Human odds (Maia-2 findability) tiles, then the
- * findability rating toggle. Blue marks what is notable: the big tile turns accent on an
+ * rating toggle (whose eyes: a reference rating, or "Players" — each mover at their own rating —
+ * when a user's game carries it). Under the numbers: the rating they were read at, when a lower
+ * rating's numbers stood in because the move is obvious to it. Blue marks what is notable: the big tile turns accent on an
  * only-move spotlight, the Sharpness tile on a razor-sharp position. A polite live region
  * announces the headline, since the tiles themselves are visual.
  */
@@ -19,14 +20,17 @@ export function LabelPanel({
   showFindability,
   rating,
   onRating,
+  playerView,
 }: {
   ply: Ply | null;
-  /** The track's value for this position (streak-weighted, see charts/sharpness.ts). */
+  /** The track's value for this position (expected loss in `rating`'s eyes, see charts/sharpness.ts). */
   sharpness: number | null;
   showSpotlight: boolean;
   showFindability: boolean;
-  rating: Rating;
-  onRating: (r: Rating) => void;
+  rating: View;
+  onRating: (r: View) => void;
+  /** The game has per-player numbers: offer the "Players" option. */
+  playerView: boolean;
 }) {
   const spot = !!ply?.label && SPOTLIGHT_LABELS.includes(ply.label) && showSpotlight;
   const headline = !ply
@@ -38,7 +42,14 @@ export function LabelPanel({
   const m = /^(\d+) (.*)$/.exec(headline);
   const big = m ? Number(m[1]) : null;
   const words = m ? m[2] : headline;
-  const find = ply?.findability?.[String(rating) as keyof NonNullable<Ply["findability"]>];
+  const find = ply ? oddsAt(ply, rating) : null;
+  // A small line under both numbers: the mover's own rating in the player view, and the lower
+  // rating that stood in when the move is obvious to it.
+  const obvious = ply ? obviousAt(ply, rating) : null;
+  const own = rating === "player" ? ply?.player_view?.rating : null;
+  const note = [own != null ? `at ${own}` : null, obvious != null ? `obvious at ${obvious}` : null]
+    .filter(Boolean)
+    .join(" · ");
   const sharp = sharpness != null ? Math.round(sharpness) : null;
 
   return (
@@ -64,6 +75,7 @@ export function LabelPanel({
                 <div className="razor-tile-text">
                   <span className="razor-tile-label">Human odds</span>
                   <b className="razor-midnum">{formatPct(find)}</b>
+                  {note && <small>{note}</small>}
                 </div>
               </div>
             )}
@@ -72,6 +84,11 @@ export function LabelPanel({
       </div>
       {ply && showFindability && (
         <div className="razor-segmented" role="group" aria-label="Rating for human odds">
+          {playerView && (
+            <button type="button" aria-pressed={rating === "player"} onClick={() => onRating("player")}>
+              Players
+            </button>
+          )}
           {theme.findability.ratings.map((r) => (
             <button key={r} type="button" aria-pressed={r === rating} onClick={() => onRating(r)}>
               {r}

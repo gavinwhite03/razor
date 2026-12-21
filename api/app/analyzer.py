@@ -25,6 +25,13 @@ class _LockedMaia:
         with self._lock:
             return self._maia.findability(fen, good)
 
+    def human_stats(
+        self, fen: str, good: list[str], sweep: dict[str, float], player: tuple[int, int] | None = None
+    ) -> dict[str, Any]:
+        """Human odds and expected loss (razor_pipeline.maia.Maia.human_stats), under the lock."""
+        with self._lock:
+            return self._maia.human_stats(fen, good, sweep, player)
+
 
 class EngineAnalyzer:
     def __init__(self, *, load_maia: bool = True, max_running: int = config.API_MAX_RUNNING_JOBS):
@@ -63,6 +70,7 @@ class EngineAnalyzer:
             pgn, game_id, self._engine(), maia=self.maia, settings=API_SETTINGS,
             source_url=f"https://lichess.org/{game_id}" if not game_id.startswith("pgn_") else None,
             max_plies=config.API_MAX_PLIES, progress=progress,
+            player_ratings=True,  # users' games: odds and sharpness at each player's own rating
         )
         validate(analysis)
         return analysis

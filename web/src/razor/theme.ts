@@ -86,11 +86,9 @@ export const theme = {
   },
   sharpness: {
     high: 70, // track value >= this is drawn in the alarm colour (razor-sharp stretches)
-    // Forced-line weighting (charts/sharpness.ts): the longer the line of only-moves the mover
-    // must find from here, the sharper the position.
-    baseWeight: 0.6, // share of the value from the position's own sharpness
-    lineWeight: 40, // most the forced line can add
-    lineDecay: 0.7, // each further only-move on the line adds 70% of the previous step
+    // Expected loss (win% points) -> 0-100 (charts/sharpness.ts): 100 x (1 - e^(-loss / lossScale)).
+    // 15 puts the red line (high, 70) at ~18 win% given away on average.
+    lossScale: 15,
     trackHeight: 64,
   },
   playback: {
