@@ -19,7 +19,7 @@
 /* ---- Layout: desktop grid, cells divided by hairlines --------------------------------- */
 .razor-layout {
   display: grid;
-  grid-template-columns: minmax(0, var(--r-board)) minmax(260px, 1fr);
+  grid-template-columns: minmax(0, calc(var(--r-board) + var(--r-evalbar) + 12px)) minmax(260px, 1fr);
   grid-template-areas:
     "board side"
     "timeline timeline";
@@ -119,11 +119,9 @@
 @container (max-width: 300px) { .razor-pos-grid { grid-template-columns: minmax(0, 1fr); } }
 .razor-tile-big { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 16px 10px; }
 .razor-pos-stats { display: flex; flex-direction: column; gap: 12px; }
-.razor-tile-stat { display: flex; align-items: center; gap: 12px; }
-.razor-tile-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.razor-tile-icon { width: 30px; height: 30px; flex: none; color: var(--t-ink); }
-.razor-icon-fill { fill: var(--r-calm); }
-.razor-tile.is-accent .razor-icon-fill { fill: var(--t-text); }
+.razor-tile-stat { display: flex; align-items: center; justify-content: center; }
+/* Text centred in the space beside the icon, like the reference tiles. */
+.razor-tile-text { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; min-width: 0; }
 
 /* Overlay chips as sticker buttons: dark when off, the blue accent when on. Pressing one
    pushes it into its shadow (translate by the shadow offset, shadow shrinks to nothing), like
@@ -152,6 +150,112 @@
 .razor .razor-tiles .razor-pill { min-height: 42px; padding: 4px 16px; margin-left: 4px; }
 .razor-tiles .razor-transport { gap: 10px; }
 
+/* Opening guide below the board: a dropdown whose header row is a tile-style button, and a
+   body with the reputation and each side's plans. */
+.razor-guide { margin-top: 22px; display: flex; flex-direction: column; gap: 14px; max-width: var(--r-board); padding-right: var(--t-shadow); container-type: inline-size; }
+.razor .razor-guide-toggle {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  min-height: 54px; padding: 10px 14px;
+  background: var(--t-fill); color: var(--t-text);
+  border: var(--t-border) solid var(--t-ink); border-radius: calc(var(--t-radius) - 6px);
+  box-shadow: calc(var(--t-shadow) / 2) calc(var(--t-shadow) / 2) 0 var(--t-tile-shadow);
+  transition: transform 90ms ease-out, box-shadow 90ms ease-out;
+}
+.razor .razor-guide-toggle:hover { border-color: var(--t-ink); transform: translate(-1px, -1px); box-shadow: calc(var(--t-shadow) / 2 + 1px) calc(var(--t-shadow) / 2 + 1px) 0 var(--t-tile-shadow); }
+.razor .razor-guide-toggle:active { transform: translate(calc(var(--t-shadow) / 2), calc(var(--t-shadow) / 2)); box-shadow: 0 0 0 var(--t-tile-shadow); }
+.razor-guide-name { flex: 1; min-width: 0; font: 800 1.125rem/1.15 var(--r-display); letter-spacing: -0.01em; }
+.razor-style-tag {
+  font: 800 0.6875rem/1 var(--r-display); letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--r-calm); background: var(--t-ink); border: 2px solid var(--r-calm); border-radius: 6px; padding: 5px 8px; white-space: nowrap;
+}
+.razor-guide-count { font: 700 0.75rem var(--r-display); color: var(--r-muted); white-space: nowrap; }
+.razor-chevron { flex: none; transition: transform var(--r-dur) var(--r-ease); }
+.razor-guide.is-open .razor-chevron { transform: rotate(180deg); }
+.razor-guide-body { display: flex; flex-direction: column; gap: 12px; padding: 0 2px; animation: razor-fade var(--r-dur) var(--r-ease) both; }
+.razor-guide-variation { margin: 0; font: 700 0.9375rem/1.3 var(--r-display); color: var(--r-muted); }
+.razor-guide-rep { margin: 0; font-size: 0.9375rem; line-height: 1.55; }
+.razor-guide-plans { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@container (max-width: 420px) { .razor-guide-plans { grid-template-columns: 1fr; } }
+.razor-guide-side { padding: 12px 14px; }
+.razor-guide-title { display: flex; align-items: center; gap: 8px; }
+.razor-guide-side ul { margin: 10px 0 0; padding-left: 18px; font: 500 0.875rem/1.45 var(--r-sans); }
+.razor-guide-side li + li { margin-top: 6px; }
+/* A plan the game has carried out: blue marker and the move that did it. */
+.razor-guide-side li.is-played::marker { color: var(--r-calm); }
+.razor-played { font: 700 0.75rem var(--r-display); color: var(--r-calm); white-space: nowrap; }
+
+/* "Plan played" banner over the board: a yellow sticker that pops in at the board's centre,
+   holds and fades (razor-plan, ends invisible). The stage is the positioning box for it. */
+.razor-board-stage { position: relative; flex: 1; min-width: 0; }
+
+/* Colour key under the board, lined up with the board (past the eval bar). */
+.razor-legend {
+  list-style: none; margin: 12px 0 0; padding: 0;
+  display: flex; flex-wrap: wrap; gap: 6px 16px;
+  font: 600 0.75rem/1 var(--r-sans); color: var(--r-muted);
+}
+.razor-legend.has-evalbar { padding-left: calc(var(--r-evalbar) + 12px); }
+.razor-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.razor-legend svg { flex: none; }
+
+/* Eval bar: a tall sticker beside the board, as high as the board. Black's share is the dark
+   background, White's a light fill rising from the bottom; its height glides between positions. */
+.razor-board-row { display: flex; align-items: stretch; gap: 12px; }
+.razor-evalbar {
+  position: relative; flex: none; width: var(--r-evalbar); overflow: hidden;
+  background: var(--r-piece-black, #1b1b1b); border: var(--t-border) solid var(--t-ink); border-radius: 8px;
+  box-shadow: calc(var(--t-shadow) / 2) calc(var(--t-shadow) / 2) 0 var(--t-tile-shadow);
+}
+.razor-evalbar-white {
+  position: absolute; left: 0; right: 0; bottom: 0; background: #f2f2f2;
+  transition: height var(--r-dur) var(--r-ease);
+}
+/* Midline: even. */
+.razor-evalbar::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: var(--r-calm); opacity: 0.7; }
+.razor-evalbar-num {
+  position: absolute; left: 0; right: 0; text-align: center; z-index: 1;
+  font: 800 0.625rem/1 var(--r-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+}
+.razor-evalbar-num.is-white { bottom: 6px; color: #111; }
+.razor-evalbar-num.is-black { top: 6px; color: #f2f2f2; }
+.razor-reduced .razor-evalbar-white { transition: none; }
+.razor-plan {
+  position: absolute; top: 50%; left: 50%; z-index: 2; max-width: 82%; pointer-events: none;
+  display: flex; flex-direction: column; gap: 6px; padding: 10px 14px;
+  background: var(--r-plan); color: var(--r-plan-text);
+  border: var(--t-border) solid var(--t-ink); border-radius: calc(var(--t-radius) - 6px);
+  box-shadow: var(--t-shadow) var(--t-shadow) 0 var(--t-ink);
+}
+.razor-plan-tag { font: 800 0.6875rem/1 var(--r-display); letter-spacing: 0.08em; text-transform: uppercase; }
+.razor-plan-line { margin: 0; display: flex; align-items: center; gap: 8px; font: 700 0.9375rem/1.3 var(--r-display); }
+.razor-plan-line b { font-weight: 800; }
+.razor-anim-plan { animation: razor-plan var(--dur) var(--r-ease) var(--delay) both; }
+@keyframes razor-plan {
+  /* Centred on the board (translate -50% -50%): pops up from a little small, holds, shrinks away. */
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.85); }
+  8%   { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }
+  12%  { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  88%  { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.96); }
+}
+/* Without motion the banner would stay up for good; the guide's played marks carry it. */
+.razor-reduced .razor-plan { display: none; }
+
+/* Paused: the plan banner is a card that stays up and can be dragged anywhere, even off the
+   board, so it is out of the way while the viewer analyses. It sits above the side column. */
+.razor .razor-plan.is-card {
+  display: flex; pointer-events: auto; z-index: 20; cursor: grab; touch-action: none; user-select: none;
+  animation: razor-fade var(--r-dur) var(--r-ease) both;
+}
+.razor .razor-plan.is-card:active { cursor: grabbing; }
+.razor .razor-plan.is-card:focus-visible { outline: 3px solid var(--r-calm); outline-offset: 3px; }
+.razor-plan-tag { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.razor-plan-grip { opacity: 0.6; }
+.razor-anim-plan .razor-plan-grip { display: none; }
+
+/* Paused: marks that flash and fade while playing stay on the board, fully shown. */
+.razor .razor-frozen .razor-anim-flash { animation: none; opacity: 1; transform: none; }
+
 /* Rating toggle as a chunky segmented sticker. */
 .razor-tiles .razor-segmented {
   border: var(--t-border) solid var(--t-ink); background: var(--t-fill); padding: 3px;
@@ -164,7 +268,11 @@
 .razor-notes { margin: 18px 0 0; display: flex; flex-direction: column; gap: 12px; max-width: var(--r-board); }
 .razor-note { display: grid; grid-template-columns: 7.5em 1fr; gap: 12px; align-items: baseline; margin: 0; }
 /* The tag is chess notation ("d6 backward"), so it is never uppercased; only the muted labels are. */
-.razor-note-tag { font: 600 0.8125rem var(--r-sans); color: var(--r-target); font-variant-numeric: tabular-nums; }
+.razor-note-tag { display: inline-flex; align-items: center; gap: 7px; font: 600 0.8125rem var(--r-sans); font-variant-numeric: tabular-nums; }
+.razor-note-tag .razor-dot { width: 11px; height: 11px; border: 1.5px solid currentColor; border-radius: 3px; }
+/* Whose weakness: White's camp in one colour, Black's in another (same as the board marks). */
+.razor-note-tag.is-w, .razor-note-inline.is-w { color: var(--r-target-w); }
+.razor-note-tag.is-b, .razor-note-inline.is-b { color: var(--r-target-b); }
 .razor-note p { margin: 0; font-size: 0.875rem; line-height: 1.5; }
 .razor-note-opening p { color: var(--r-muted); }
 .razor-note-tag.is-muted { font: 500 0.6875rem var(--r-sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--r-muted); }

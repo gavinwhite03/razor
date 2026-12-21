@@ -10,8 +10,8 @@ import type { GameAnalysis } from "../types/gameAnalysis";
  *   index === plies.length -> the final position
  *
  * Autoplay is a chain of timeouts: dwell on the current position, then advance one ply.
- * The dwell is longer at turning points and when the spotlight fires (so viewers can read
- * the "1 move holds" pill before the move is played).
+ * The dwell is longer at turning points, and `holdFor` sets a floor at moments worth
+ * reading (the spotlight's "1 move holds" pill, a new target's note, a "plan played" banner).
  */
 export interface Playback {
   index: number;
@@ -29,7 +29,8 @@ export interface Playback {
 
 export function usePlayback(
   analysis: GameAnalysis,
-  opts: { initial?: number; autoplay?: boolean; holdAt: (index: number) => boolean },
+  /** holdFor(index): least time to stay on that position, in ms, whatever the speed (0 = none). */
+  opts: { initial?: number; autoplay?: boolean; holdFor: (index: number) => number },
 ): Playback {
   const last = analysis.plies.length;
   const clamp = useCallback((i: number) => Math.max(0, Math.min(last, i)), [last]);
@@ -67,12 +68,10 @@ export function usePlayback(
     }
     let dwell = theme.playback.baseMs / speed;
     if (analysis.turning_points.includes(index)) dwell += theme.playback.turningPointExtraMs / speed;
-    if (opts.holdAt(index)) {
-      dwell += theme.motion.spotlightHoldMs; // fixed hold, not scaled: it is reading time
-    }
+    dwell = Math.max(dwell, opts.holdFor(index)); // not scaled by speed: it is watching time
     const t = window.setTimeout(() => setIndexRaw((i) => clamp(i + 1)), dwell);
     return () => window.clearTimeout(t);
-  }, [playing, index, speed, last, analysis, opts.holdAt, clamp]);
+  }, [playing, index, speed, last, analysis, opts.holdFor, clamp]);
 
   return { index, last, playing, speed, setIndex, step, play, pause, toggle, setSpeed, nextTurningPoint };
 }

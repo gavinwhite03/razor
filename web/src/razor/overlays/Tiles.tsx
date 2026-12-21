@@ -52,28 +52,3 @@ export function CountUp({ value, suffix = "" }: { value: number; suffix?: string
     </>
   );
 }
-
-/**
- * Small icons for the stat tiles, drawn with the tile outline colour (currentColor) and an
- * accent fill, in the same chunky outlined style as the tiles.
- */
-export function SharpIcon() {
-  // A razor blade: rounded blade with the centre slot, cut by a diagonal edge highlight.
-  return (
-    <svg viewBox="0 0 32 32" className="razor-tile-icon" aria-hidden="true">
-      <rect x="4" y="9" width="24" height="14" rx="3" className="razor-icon-fill" stroke="currentColor" strokeWidth="2.5" />
-      <rect x="10" y="14" width="12" height="4" rx="2" fill="currentColor" />
-      <path d="M4 13 h3 M25 13 h3 M4 19 h3 M25 19 h3" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-export function HumanIcon() {
-  // Head and shoulders.
-  return (
-    <svg viewBox="0 0 32 32" className="razor-tile-icon" aria-hidden="true">
-      <circle cx="16" cy="11" r="6" className="razor-icon-fill" stroke="currentColor" strokeWidth="2.5" />
-      <path d="M5 28 c0-6.5 5-10 11-10 s11 3.5 11 10 z" className="razor-icon-fill" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />
-    </svg>
-  );
-}

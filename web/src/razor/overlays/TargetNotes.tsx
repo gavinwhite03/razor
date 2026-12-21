@@ -18,7 +18,10 @@ export function TargetNotes({
   births,
   index,
   opening,
+  holdNew = false,
 }: {
+  /** True while the board has not yet reached its targets animation: new rows wait for it. */
+  holdNew?: boolean;
   targets: Target[];
   births: Map<string, number>;
   /** The current position, to tell weaknesses born here from older ones. */
@@ -27,6 +30,7 @@ export function TargetNotes({
 }) {
   const a = theme.anim.targets;
   const isNew = (t: Target) => births.get(targetKey(t)) === index;
+  if (holdNew) targets = targets.filter((t) => !isNew(t));
   const sorted = [...targets].sort(
     (x, y) => Number(isNew(y)) - Number(isNew(x)) || TARGET_ORDER.indexOf(x.kind) - TARGET_ORDER.indexOf(y.kind),
   );
@@ -51,7 +55,11 @@ export function TargetNotes({
             className={`razor-note${animate ? " razor-anim-rise" : ""}`}
             style={animate ? anim(a.noteDelayMs + fresh++ * a.staggerMs, a.noteMs) : undefined}
           >
-            <span className="razor-note-tag">{targetTag(t)}</span>
+            {/* Coloured by camp like the board mark, with the owner's dot for colour-blind viewers. */}
+            <span className={`razor-note-tag is-${t.owner}`}>
+              <span className={`razor-dot razor-dot-${t.owner}`} aria-hidden="true" />
+              {targetTag(t)}
+            </span>
             <p>{describeTarget(t)}</p>
           </div>
         );
@@ -59,7 +67,14 @@ export function TargetNotes({
       {rest.length > 0 && (
         <div className="razor-note">
           <span className="razor-note-tag is-muted">Also</span>
-          <p>{rest.map(targetTag).join(" · ")}</p>
+          <p>
+            {rest.map((t, i) => (
+              <span key={targetKey(t)} className={`razor-note-inline is-${t.owner}`}>
+                {i > 0 && " · "}
+                {targetTag(t)}
+              </span>
+            ))}
+          </p>
         </div>
       )}
       {note && opening && (

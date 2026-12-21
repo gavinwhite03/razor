@@ -1,6 +1,6 @@
 import { SPOTLIGHT_LABELS, theme } from "../theme";
 import type { Ply } from "../types/gameAnalysis";
-import { CountUp, HumanIcon, SharpIcon } from "./Tiles";
+import { CountUp } from "./Tiles";
 
 type Rating = (typeof theme.findability.ratings)[number];
 
@@ -52,7 +52,6 @@ export function LabelPanel({
         {ply && (
           <div className="razor-pos-stats">
             <div className={`razor-tile razor-tile-stat${sharp != null && sharp >= theme.sharpness.high ? " is-accent" : ""}`}>
-              <SharpIcon />
               <div className="razor-tile-text">
                 <span className="razor-tile-label">Sharpness</span>
                 <b className="razor-midnum">{sharp != null ? <CountUp value={sharp} /> : "–"}</b>
@@ -62,7 +61,6 @@ export function LabelPanel({
             </div>
             {showFindability && (
               <div className="razor-tile razor-tile-stat">
-                <HumanIcon />
                 <div className="razor-tile-text">
                   <span className="razor-tile-label">Human odds</span>
                   <b className="razor-midnum">{formatPct(find)}</b>

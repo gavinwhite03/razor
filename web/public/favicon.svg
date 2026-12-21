@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Razor's mark (same drawing as src/pages/RazorLogo.tsx), centred in a square tile. -->
+  <defs>
+    <mask id="slot">
+      <rect width="48" height="48" fill="#fff"/>
+      <rect x="13" y="22.6" width="22" height="2.8" rx="1.4" fill="#000"/>
+      <circle cx="24" cy="24" r="3.2" fill="#000"/>
+    </mask>
+  </defs>
+  <g transform="rotate(-10 24 24)">
+    <path d="M5 16 H43 a2 2 0 0 1 2 2 V21 a3 3 0 0 0 0 6 V30 a2 2 0 0 1 -2 2 H5 a2 2 0 0 1 -2 -2 V27 a3 3 0 0 0 0 -6 V18 a2 2 0 0 1 2 -2 Z" fill="#6EA2D6" mask="url(#slot)"/>
+    <path d="M7 18.6 H41 M7 29.4 H41" stroke="#CFE1F3" stroke-width="1" stroke-linecap="round" opacity="0.85"/>
+  </g>
+</svg>

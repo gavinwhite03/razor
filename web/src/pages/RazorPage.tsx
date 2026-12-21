@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { RazorPlayer } from "../razor/RazorPlayer";
+import { RazorLogo } from "./RazorLogo";
 import type { GameAnalysis } from "../razor/types/gameAnalysis";
 
 // The hero game; `?game=sample_clock_game` loads the small clocked fixture (for clock rings).
@@ -27,23 +28,30 @@ export default function RazorPage() {
     <>
       <header className="hero">
         <div className="hero-bar">
-          <span className="eyebrow">Chess, made readable</span>
-          <span className="hero-mark">Razor</span>
+          <span className="eyebrow">A concept for chess broadcasts</span>
+          <span className="hero-mark">
+            <RazorLogo size={24} title="" />
+            Razor
+          </span>
         </div>
         <h1 className="hero-title">
-          How <em>sharp</em>
+          Elite chess,
           <br />
-          is this position?
+          for <em>everyone</em> else.
         </h1>
         <hr className="hero-rule" />
         <div className="hero-meta">
           <small>
-            Broadcast-style overlays
+            A hypothetical broadcast layer
             <br />
-            for people who don&rsquo;t play chess
+            for viewers who don&rsquo;t play chess
           </small>
           <div>
-            <p className="hero-lede">An engine says &ldquo;+1.3&rdquo;. Razor shows who&rsquo;s winning, and when one slip loses it all.</p>
+            <p className="hero-lede">
+              Top-level games are hard to follow unless you already know the theory. Razor imagines a friendlier way to
+              watch them: who&rsquo;s winning, what each side is planning, where the weak spots are, and the moments
+              when one slip decides everything.
+            </p>
             <a className="pill" href="#player">
               Watch the game ↓
             </a>
