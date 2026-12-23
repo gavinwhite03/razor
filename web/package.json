@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:demo": "tsc -b && vite build --mode demo --base /razor/ --outDir dist/demo",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
     "gen:types": "json2ts -i ../schema/game_analysis.schema.json -o src/razor/types/gameAnalysis.ts --bannerComment \"/* Generated from schema/game_analysis.schema.json by npm run gen:types. Do not edit. */\"",

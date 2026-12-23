@@ -7,6 +7,8 @@ import type { GameAnalysis } from "../razor/types/gameAnalysis";
 // The hero game; `?game=sample_clock_game` loads the small clocked fixture (for clock rings).
 const gameId = new URLSearchParams(window.location.search).get("game") ?? "hero_kasparov_topalov_1999";
 const DATA_URL = `${import.meta.env.BASE_URL}data/${gameId.replace(/[^a-z0-9_]/gi, "")}.json`;
+// "Try any game" needs the analysis API; static builds without one turn it off (web/.env.demo).
+const CAN_TRY = import.meta.env.VITE_RAZOR_TRY !== "off";
 
 export default function RazorPage() {
   const [analysis, setAnalysis] = useState<GameAnalysis | null>(null);
@@ -106,7 +108,7 @@ export default function RazorPage() {
           {error && <p role="alert">Could not load game data: {error}</p>}
           {shown && <RazorPlayer key={shown.meta.id} analysis={shown} autoplay colorScheme="dark" />}
         </section>
-        <TryGame onResult={showMine} />
+        {CAN_TRY && <TryGame onResult={showMine} />}
         <p className="keys">
           <span><kbd>←</kbd><kbd>→</kbd>step</span>
           <span><kbd>Space</kbd>play / pause</span>
